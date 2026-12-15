@@ -1,0 +1,24 @@
+# .NET Core build outputs
+backend/**/bin/
+backend/**/obj/
+*.user
+*.suo
+*.cache
+.vs/
+
+# Uploaded study video binaries (keep folder structure only)
+backend/SkillSpark.Api/App_Data/Videos/*
+!backend/SkillSpark.Api/App_Data/Videos/.gitkeep
+
+# Frontend Node / Vite
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# Environment & OS files
+.env
+.env.local
+*.log
+.DS_Store
+Thumbs.db

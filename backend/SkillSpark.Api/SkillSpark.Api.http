@@ -1,0 +1,6 @@
+@SkillSpark.Api_HostAddress = http://localhost:5001
+
+GET {{SkillSpark.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
