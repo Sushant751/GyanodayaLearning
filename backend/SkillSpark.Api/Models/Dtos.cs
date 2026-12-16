@@ -33,7 +33,8 @@ public record UpdateCourseRequest(
     string Description,
     string Category,
     string ContentType,
-    decimal Price
+    decimal Price,
+    string? WhatYouWillLearn = null
 );
 
 public record CreateSectionRequest(string Title, int SortOrder = 1);

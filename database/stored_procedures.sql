@@ -263,7 +263,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_Course_Update
     @Description NVARCHAR(MAX),
     @Category NVARCHAR(100),
     @ContentType NVARCHAR(40),
-    @Price DECIMAL(10,2)
+    @Price DECIMAL(10,2),
+    @WhatYouWillLearn NVARCHAR(MAX) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -277,7 +278,8 @@ BEGIN
                 Category = @Category,
                 ContentType = @ContentType,
                 Price = @Price,
-                OriginalPrice = @Price
+                OriginalPrice = @Price,
+                WhatYouWillLearn = COALESCE(@WhatYouWillLearn, WhatYouWillLearn)
             WHERE Id = @Id;
 
             DECLARE @Affected INT = @@ROWCOUNT;

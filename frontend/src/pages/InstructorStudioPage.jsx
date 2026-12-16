@@ -103,9 +103,11 @@ export default function InstructorStudioPage() {
   // Add Course Wizard State
   const [courseForm, setCourseForm] = useState({
     title: '',
+    subtitle: '',
     category: '',
     price: 999,
-    description: 'Structured video lectures and practice walkthroughs.',
+    description: '',
+    whatYouWillLearn: '',
   });
   const [modules, setModules] = useState([createEmptyModule(1)]);
   const [savingCourse, setSavingCourse] = useState(false);
@@ -176,6 +178,7 @@ export default function InstructorStudioPage() {
   const [storageStats, setStorageStats] = useState(null);
   const [showStorageSecret, setShowStorageSecret] = useState(false);
   const [savingStorage, setSavingStorage] = useState(false);
+  const [testingStorage, setTestingStorage] = useState(false);
 
   // RBAC: Roles, Menus, Role Access, User Access
   const [rolesList, setRolesList] = useState([]);
@@ -308,6 +311,11 @@ export default function InstructorStudioPage() {
   const handleSaveCourseEdit = async (e) => {
     e.preventDefault();
     if (!editingCourse) return;
+    const normalizedOutcomes = (editingCourse.whatYouWillLearnText ?? editingCourse.whatYouWillLearn ?? '')
+      .split(/\r?\n|\|/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join('|');
     await api.put(`/courses/${editingCourse.id}`, {
       title: editingCourse.title,
       subtitle: editingCourse.subtitle || `${editingCourse.category} Course`,
@@ -315,6 +323,7 @@ export default function InstructorStudioPage() {
       category: editingCourse.category,
       contentType: editingCourse.contentType,
       price: Number(editingCourse.price || 0),
+      whatYouWillLearn: normalizedOutcomes || null,
     });
     notify(`Updated "${editingCourse.title}"!`);
     setEditingCourse(null);
@@ -387,7 +396,11 @@ export default function InstructorStudioPage() {
     await api.post(`/courses/sections/${secId}/lessons`, {
       title: newLessonForm.title.trim(),
       description: '',
-      videoStorageType: newLessonForm.videoUrl?.startsWith('http') ? 'External' : 'Local',
+      videoStorageType: newLessonForm.videoUrl?.startsWith('r2://')
+        ? 'CloudflareR2'
+        : newLessonForm.videoUrl?.startsWith('http')
+          ? 'External'
+          : 'Local',
       videoFileName: newLessonForm.videoFileName || null,
       videoUrl:
         newLessonForm.videoUrl ||
@@ -411,7 +424,11 @@ export default function InstructorStudioPage() {
       description: editingLesson.description || '',
       videoUrl: editingLesson.videoUrl || '',
       videoFileName: editingLesson.videoFileName || null,
-      videoStorageType: editingLesson.videoFileName ? 'Local' : editingLesson.videoStorageType || null,
+      videoStorageType: editingLesson.videoUrl?.startsWith('r2://')
+        ? 'CloudflareR2'
+        : editingLesson.videoFileName
+          ? 'Local'
+          : editingLesson.videoStorageType || null,
       durationSeconds: Number(editingLesson.durationSeconds || 600),
     });
     setEditingLesson(null);
@@ -479,12 +496,19 @@ export default function InstructorStudioPage() {
     const isFreeCourse = contentType === 'FreeCourse';
     const actualContentType = isFreeCourse ? 'OnlyCourse' : contentType;
     const finalPrice = isFreeCourse ? 0 : Number(courseForm.price || 0);
+    const parsedOutcomes = (courseForm.whatYouWillLearn || '')
+      .split(/\r?\n|\|/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join('|');
     setSavingCourse(true);
     try {
       const { data: createdCourse } = await api.post('/courses', {
         title: courseForm.title.trim(),
-        subtitle: `${courseForm.category.trim() || 'General'} ${isFreeCourse ? 'Free Course' : 'Course'}`,
-        description: courseForm.description,
+        subtitle:
+          courseForm.subtitle.trim() ||
+          `${courseForm.category.trim() || 'General'} ${isFreeCourse ? 'Free Course' : 'Course'}`,
+        description: courseForm.description.trim() || 'Structured video lectures and practice walkthroughs.',
         category: courseForm.category.trim() || 'General',
         level: 'All Levels',
         language: 'Hindi + English',
@@ -492,11 +516,12 @@ export default function InstructorStudioPage() {
         originalPrice: finalPrice,
         contentType: actualContentType,
         whatYouWillLearn:
-          actualContentType === 'CourseWithCertification'
+          parsedOutcomes ||
+          (actualContentType === 'CourseWithCertification'
             ? 'Complete syllabus|HD video lectures|Certification exam & verifiable certificate'
             : isFreeCourse
               ? '100% Free access|HD video lectures|Structured modules & lessons'
-              : 'Complete syllabus|HD video lectures|Completion Certificate on 100% completion',
+              : 'Complete syllabus|HD video lectures|Completion Certificate on 100% completion'),
       });
 
       for (let mIdx = 0; mIdx < modules.length; mIdx++) {
@@ -512,7 +537,11 @@ export default function InstructorStudioPage() {
           await api.post(`/courses/sections/${createdSec.id}/lessons`, {
             title: les.title.trim(),
             description: '',
-            videoStorageType: les.videoUrl?.startsWith('http') ? 'External' : 'Local',
+            videoStorageType: les.videoUrl?.startsWith('r2://')
+              ? 'CloudflareR2'
+              : les.videoUrl?.startsWith('http')
+                ? 'External'
+                : 'Local',
             videoFileName: les.videoFileName || null,
             videoUrl:
               les.videoUrl ||
@@ -525,7 +554,7 @@ export default function InstructorStudioPage() {
       }
 
       setRecentlyAddedIds((prev) => [createdCourse.id, ...prev.filter((id) => id !== createdCourse.id)]);
-      setCourseForm({ ...courseForm, title: '' });
+      setCourseForm({ ...courseForm, title: '', subtitle: '', description: '', whatYouWillLearn: '' });
       setModules([createEmptyModule(1)]);
       await loadAll();
 
@@ -742,6 +771,21 @@ export default function InstructorStudioPage() {
     }
   };
 
+  const handleTestStorageConnection = async () => {
+    setTestingStorage(true);
+    try {
+      const { data } = await api.post('/storage-settings/admin/test', {
+        ...storageForm,
+        maxUploadSizeMb: Number(storageForm.maxUploadSizeMb || 500),
+      });
+      notify(data.message || 'Connection successful!');
+    } catch (err) {
+      notify(err.response?.data?.message || 'Connection test failed.');
+    } finally {
+      setTestingStorage(false);
+    }
+  };
+
   // Load Role Menu Access whenever selectedRoleForAccess changes
   useEffect(() => {
     if (!user || !selectedRoleForAccess) return;
@@ -891,8 +935,22 @@ export default function InstructorStudioPage() {
               </div>
             </div>
             <div className="form-group">
-              <label>Description</label>
-              <textarea className="textarea-input" rows={2} required value={editingCourse.description} onChange={(e) => setEditingCourse({ ...editingCourse, description: e.target.value })} />
+              <label>Course Syllabus &amp; Description</label>
+              <textarea className="textarea-input" rows={3} required placeholder="Describe the complete syllabus, topics covered, and course overview..." value={editingCourse.description} onChange={(e) => setEditingCourse({ ...editingCourse, description: e.target.value })} />
+            </div>
+            <div className="form-group">
+              <label>What Students Will Learn After Completion (one point per line)</label>
+              <textarea
+                className="textarea-input"
+                rows={4}
+                placeholder={'Master core fundamentals\nBuild real-world exam speed & accuracy\nEarn a verifiable certificate'}
+                value={
+                  editingCourse.whatYouWillLearnText !== undefined
+                    ? editingCourse.whatYouWillLearnText
+                    : (editingCourse.whatYouWillLearn || '').split('|').join('\n')
+                }
+                onChange={(e) => setEditingCourse({ ...editingCourse, whatYouWillLearnText: e.target.value })}
+              />
             </div>
             <button type="submit" className="btn btn-emerald btn-sm">
               <Save size={14} /> Save Course
@@ -1217,8 +1275,37 @@ export default function InstructorStudioPage() {
       </div>
 
       <div className="form-group">
-        <label>Description</label>
-        <input className="text-input" required value={courseForm.description} onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })} />
+        <label>Short Tagline / Subtitle (Optional)</label>
+        <input
+          className="text-input"
+          placeholder="e.g. Complete exam syllabus with step-by-step video lectures"
+          value={courseForm.subtitle}
+          onChange={(e) => setCourseForm({ ...courseForm, subtitle: e.target.value })}
+        />
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+        <div className="form-group" style={{ marginBottom: 0 }}>
+          <label>Syllabus &amp; Course Description</label>
+          <textarea
+            className="textarea-input"
+            rows={4}
+            required
+            placeholder="Write the full syllabus overview, topics covered, and exam preparation details..."
+            value={courseForm.description}
+            onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })}
+          />
+        </div>
+        <div className="form-group" style={{ marginBottom: 0 }}>
+          <label>After Completion — What You Will Learn (one point per line)</label>
+          <textarea
+            className="textarea-input"
+            rows={4}
+            placeholder={'Complete syllabus coverage from basics to advanced\nSolve exam-level questions with speed & accuracy\nHands-on practical assignments & revision\nEarn a verifiable certificate on completion'}
+            value={courseForm.whatYouWillLearn}
+            onChange={(e) => setCourseForm({ ...courseForm, whatYouWillLearn: e.target.value })}
+          />
+        </div>
       </div>
 
       <div style={{ display: 'grid', gap: 12, margin: '16px 0' }}>
@@ -2165,7 +2252,7 @@ export default function InstructorStudioPage() {
                 <strong style={{ fontSize: '1.08rem', color: '#34d399' }}>{storageStats.storedVideoCount}</strong>
               </div>
               <div className="hero-stat-tile" style={{ textAlign: 'left', padding: '12px 14px' }}>
-                <div style={{ fontSize: '0.73rem', color: '#94a3b8' }}>Local Disk Usage</div>
+                <div style={{ fontSize: '0.73rem', color: '#94a3b8' }}>{storageStats.usageLabel || 'Storage Usage'}</div>
                 <strong style={{ fontSize: '1.08rem', color: '#fbbf24' }}>{storageStats.totalSizeMb} MB</strong>
               </div>
             </div>
@@ -2310,10 +2397,42 @@ export default function InstructorStudioPage() {
             Storage Configuration Active
           </label>
 
-          <div>
+          {storageForm.provider === 'CloudflareR2' && (
+            <div
+              style={{
+                background: 'rgba(125, 211, 252, 0.08)',
+                border: '1px solid rgba(125, 211, 252, 0.25)',
+                borderRadius: 12,
+                padding: '12px 14px',
+                marginBottom: 16,
+                fontSize: '0.8rem',
+                color: '#cbd5e1',
+                lineHeight: 1.55,
+              }}
+            >
+              <strong style={{ color: '#7dd3fc', display: 'block', marginBottom: 4 }}>
+                Cloudflare R2 Free Setup (10 GB Free + ₹0 Egress + Private Auth):
+              </strong>
+              1. Create a <strong>private</strong> bucket in Cloudflare Dashboard → R2 (keep Public Access OFF).<br />
+              2. Create an R2 API Token with <em>Object Read &amp; Write</em> permission → copy <strong>Access Key ID</strong>, <strong>Secret Access Key</strong>, and <strong>S3 Endpoint</strong> (<code>https://&lt;account-id&gt;.r2.cloudflarestorage.com</code>).<br />
+              3. Set Region to <code>auto</code>, click <strong>Test R2 Connection</strong>, then <strong>Save Storage Settings</strong>. All student videos will stream via 20-minute expiring SigV4 Pre-Signed URLs!
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button type="submit" className="btn btn-emerald btn-lg" disabled={savingStorage}>
               <Save size={16} /> {savingStorage ? 'Saving...' : 'Save Storage Settings'}
             </button>
+            {storageForm.provider === 'CloudflareR2' && (
+              <button
+                type="button"
+                className="btn btn-outline btn-lg"
+                disabled={testingStorage}
+                onClick={handleTestStorageConnection}
+              >
+                <ShieldCheck size={16} /> {testingStorage ? 'Testing R2...' : 'Test R2 Connection'}
+              </button>
+            )}
           </div>
         </form>
       )}

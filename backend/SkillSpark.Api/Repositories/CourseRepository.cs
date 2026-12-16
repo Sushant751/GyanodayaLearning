@@ -110,7 +110,8 @@ public class CourseRepository
                 req.Description,
                 req.Category,
                 ContentType = req.ContentType == "CourseWithCertification" ? "CourseWithCertification" : "OnlyCourse",
-                req.Price
+                req.Price,
+                req.WhatYouWillLearn
             },
             commandType: CommandType.StoredProcedure);
         return affected > 0;

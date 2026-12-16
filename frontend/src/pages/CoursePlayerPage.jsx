@@ -7,11 +7,20 @@ import {
   ArrowLeft,
   Sparkles,
   Play,
-  HardDrive,
+  ShieldCheck,
   Lock,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  Clock,
+  BookOpen,
+  FileText,
+  Layers,
 } from 'lucide-react';
 import api, { resolveVideoUrl } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+
+const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 
 export default function CoursePlayerPage() {
   const { id } = useParams();
@@ -23,6 +32,8 @@ export default function CoursePlayerPage() {
   const [detail, setDetail] = useState(null);
   const [activeLesson, setActiveLesson] = useState(null);
   const [playbackRate, setPlaybackRate] = useState(1);
+  const [activePanelTab, setActivePanelTab] = useState('overview'); // 'overview' | 'certificate'
+  const [openModules, setOpenModules] = useState({});
   const [toast, setToast] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -31,6 +42,11 @@ export default function CoursePlayerPage() {
     const m = Math.floor(s / 60);
     const rem = s % 60;
     return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  };
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3200);
   };
 
   const persistPosition = async (lessonId, seconds, silent = true) => {
@@ -61,8 +77,14 @@ export default function CoursePlayerPage() {
     try {
       const { data } = await api.get(`/courses/${id}`);
       setDetail(data);
-      const allLessons = (data.sections || []).flatMap((s) => s.lessons || []);
-      // Resume the last paused incomplete lesson if one exists; otherwise first lesson
+      const secs = data.sections || [];
+      const initialOpen = {};
+      secs.forEach((s) => {
+        initialOpen[s.id] = true;
+      });
+      setOpenModules(initialOpen);
+
+      const allLessons = secs.flatMap((s) => s.lessons || []);
       const lastPaused = allLessons.find((l) => (l.watchedSeconds || 0) > 0 && !l.isCompleted);
       const firstLesson = lastPaused || allLessons[0] || null;
       setActiveLesson((prev) => prev || firstLesson);
@@ -83,9 +105,12 @@ export default function CoursePlayerPage() {
     }
   }, [playbackRate, activeLesson]);
 
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3200);
+  const switchLesson = (targetLesson) => {
+    if (!targetLesson) return;
+    if (videoRef.current && activeLesson && videoRef.current.currentTime > 1) {
+      persistPosition(activeLesson.id, videoRef.current.currentTime, true);
+    }
+    setActiveLesson(targetLesson);
   };
 
   const handleMarkComplete = async () => {
@@ -121,9 +146,18 @@ export default function CoursePlayerPage() {
     }
   };
 
+  const handleClaimCompletionCert = async () => {
+    try {
+      await api.post(`/learning/courses/${detail.course.id}/claim-completion-certificate`);
+      navigate('/certificates');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Could not claim certificate.');
+    }
+  };
+
   if (loading) {
     return (
-      <div className="container" style={{ padding: 64, textAlign: 'center' }}>
+      <div className="container" style={{ padding: 64, textAlign: 'center', color: '#94a3b8' }}>
         Loading theatre video player...
       </div>
     );
@@ -131,28 +165,99 @@ export default function CoursePlayerPage() {
 
   if (!detail) {
     return (
-      <div className="container" style={{ padding: 64, textAlign: 'center' }}>
+      <div className="container" style={{ padding: 64, textAlign: 'center', color: '#cbd5e1' }}>
         Course not found.
       </div>
     );
   }
 
   const { course, sections, progressPercent, hasQuiz } = detail;
+  const flatLessons = sections.flatMap((sec) =>
+    (sec.lessons || []).map((l) => ({ ...l, _sectionTitle: sec.title }))
+  );
+  const currentIdx = flatLessons.findIndex((l) => l.id === activeLesson?.id);
+  const prevLesson = currentIdx > 0 ? flatLessons[currentIdx - 1] : null;
+  const nextLesson = currentIdx >= 0 && currentIdx < flatLessons.length - 1 ? flatLessons[currentIdx + 1] : null;
+  const completedCount = flatLessons.filter((l) => l.isCompleted).length;
   const resolvedSrc = resolveVideoUrl(activeLesson?.videoUrl);
+  const learnBullets = (course.whatYouWillLearn || '')
+    .split('|')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const isCloudflare = (activeLesson?.videoStorageType || '').toLowerCase().includes('cloudflare');
 
   return (
-    <div>
+    <div style={{ minHeight: 'calc(100vh - 68px)' }}>
       <div className="player-layout">
-        {/* Left: Video Stage & Lesson Controls */}
+        {/* ==================== LEFT: CINEMA THEATRE & LESSON DECK ==================== */}
         <div className="player-main">
-          <div className="video-stage">
+          {/* Top Breadcrumb & Prev/Next Bar */}
+          <div className="player-topbar">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <Link
+                to={`/courses/${course.id}`}
+                className="btn btn-outline btn-sm"
+                style={{ padding: '6px 12px', fontSize: '0.8rem' }}
+              >
+                <ArrowLeft size={14} /> {course.title}
+              </Link>
+              {currentIdx >= 0 && (
+                <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontWeight: 600 }}>
+                  {flatLessons[currentIdx]?._sectionTitle} • Lesson {currentIdx + 1} of {flatLessons.length}
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={!prevLesson}
+                style={{ opacity: prevLesson ? 1 : 0.4 }}
+                onClick={() => switchLesson(prevLesson)}
+              >
+                <ChevronLeft size={15} /> Prev
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                disabled={!nextLesson}
+                style={{ opacity: nextLesson ? 1 : 0.4 }}
+                onClick={() => switchLesson(nextLesson)}
+              >
+                Next <ChevronRight size={15} />
+              </button>
+            </div>
+          </div>
+
+          {/* Rounded Cinematic Video Theatre Frame */}
+          <div className="player-video-frame">
             {resolvedSrc ? (
               <video
                 ref={videoRef}
                 key={activeLesson?.id || resolvedSrc}
                 controls
                 controlsList="nodownload"
+                disablePictureInPicture
+                onContextMenu={(e) => e.preventDefault()}
                 src={resolvedSrc}
+                onError={async () => {
+                  if (activeLesson?.id && !activeLesson._tokenRefreshed) {
+                    try {
+                      const { data } = await api.get(`/videos/sign/${id}/${activeLesson.id}`);
+                      if (data?.signedUrl) {
+                        setActiveLesson((prev) =>
+                          prev && prev.id === activeLesson.id
+                            ? { ...prev, videoUrl: data.signedUrl, _tokenRefreshed: true }
+                            : prev
+                        );
+                      }
+                    } catch {
+                      showToast('Video access denied or expired. Please reload.');
+                    }
+                  }
+                }}
                 onLoadedMetadata={(e) => {
                   const vid = e.currentTarget;
                   vid.playbackRate = playbackRate;
@@ -189,105 +294,224 @@ export default function CoursePlayerPage() {
                 Your browser does not support HTML5 video streaming.
               </video>
             ) : (
-              <div style={{ color: '#fff', textAlign: 'center', padding: 32 }}>
-                <Play size={44} style={{ opacity: 0.6, marginBottom: 10 }} />
-                <p>No video attached to this lesson yet.</p>
+              <div style={{ color: '#94a3b8', textAlign: 'center', padding: 36 }}>
+                <Play size={46} style={{ opacity: 0.45, marginBottom: 10 }} />
+                <p style={{ fontSize: '0.92rem' }}>No video attached to this lesson yet.</p>
               </div>
             )}
           </div>
 
-          <div style={{ padding: '22px 26px' }}>
+          {/* Liquid Metal Lesson Control Deck + Tabs */}
+          <div className="player-deck">
             <div
               style={{
                 display: 'flex',
                 flexWrap: 'wrap',
                 justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 14,
-                marginBottom: 14,
+                alignItems: 'flex-start',
+                gap: 16,
               }}
             >
-              <div>
-                <Link
-                  to={`/courses/${course.id}`}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    fontSize: '0.84rem',
-                    color: '#38bdf8',
-                    fontWeight: 700,
-                    marginBottom: 6,
-                  }}
-                >
-                  <ArrowLeft size={14} /> {course.title}
-                </Link>
-                <h1 style={{ fontSize: '1.5rem', color: '#f8fafc' }}>{activeLesson?.title || 'Select a lesson'}</h1>
+              <div style={{ minWidth: 220, flex: 1 }}>
+                <h1 style={{ fontSize: '1.42rem', color: '#f8fafc', lineHeight: 1.25, marginBottom: 8 }}>
+                  {activeLesson?.title || 'Select a lesson'}
+                </h1>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontSize: '0.78rem', color: '#94a3b8' }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '3px 10px',
+                      borderRadius: 999,
+                      background: isCloudflare ? 'rgba(16, 185, 129, 0.14)' : 'rgba(125, 211, 252, 0.14)',
+                      border: `1px solid ${isCloudflare ? 'rgba(52, 211, 153, 0.35)' : 'rgba(125, 211, 252, 0.32)'}`,
+                      color: isCloudflare ? '#6ee7b7' : '#bae6fd',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <ShieldCheck size={13} />
+                    {isCloudflare ? 'Cloudflare R2 CDN • Secured' : 'Authenticated Stream • HTTP 206'}
+                  </span>
+                  {activeLesson && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Clock size={13} /> {Math.max(1, Math.round((activeLesson.durationSeconds || 600) / 60))} min
+                    </span>
+                  )}
+                  {!activeLesson?.isCompleted && (activeLesson?.watchedSeconds || 0) > 1 && (
+                    <span style={{ color: '#7dd3fc', fontWeight: 700 }}>
+                      • Saved at {formatTimestamp(activeLesson.watchedSeconds)}
+                    </span>
+                  )}
+                </div>
               </div>
 
+              {/* Segmented Speed Control + Mark Complete */}
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                <select
-                  className="select-input"
-                  value={playbackRate}
-                  onChange={(e) => setPlaybackRate(Number(e.target.value))}
-                  title="Playback Speed"
-                >
-                  <option value={0.75}>0.75x</option>
-                  <option value={1}>1x Normal</option>
-                  <option value={1.25}>1.25x</option>
-                  <option value={1.5}>1.5x</option>
-                  <option value={2}>2x Fast</option>
-                </select>
+                <div className="speed-segment" title="Playback Speed">
+                  {PLAYBACK_SPEEDS.map((rate) => (
+                    <button
+                      key={rate}
+                      type="button"
+                      className={`speed-pill ${playbackRate === rate ? 'active' : ''}`}
+                      onClick={() => setPlaybackRate(rate)}
+                    >
+                      {rate}x
+                    </button>
+                  ))}
+                </div>
 
                 <button
+                  type="button"
                   className={`btn ${activeLesson?.isCompleted ? 'btn-emerald' : 'btn-primary'}`}
                   onClick={handleMarkComplete}
                 >
-                  <CheckCircle2 size={17} />
+                  <CheckCircle2 size={16} />
                   {activeLesson?.isCompleted ? 'Completed' : 'Mark Complete'}
                 </button>
               </div>
             </div>
 
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                background: 'rgba(56, 189, 248, 0.16)',
-                border: '1px solid rgba(56, 189, 248, 0.35)',
-                color: '#bae6fd',
-                padding: '5px 12px',
-                borderRadius: 999,
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                marginBottom: 14,
-              }}
-            >
-              <HardDrive size={14} /> Storage Source: {activeLesson?.videoStorageType || 'Local'} (HTTP 206 Range Stream)
+            {/* Panel Tabs */}
+            <div className="player-tabs">
+              <button
+                type="button"
+                className={`player-tab-btn ${activePanelTab === 'overview' ? 'active' : ''}`}
+                onClick={() => setActivePanelTab('overview')}
+              >
+                <FileText size={15} /> Overview &amp; Notes
+              </button>
+              <button
+                type="button"
+                className={`player-tab-btn ${activePanelTab === 'certificate' ? 'active' : ''}`}
+                onClick={() => setActivePanelTab('certificate')}
+              >
+                <Award size={15} />
+                {course.contentType === 'CourseWithCertification' ? 'Certification Exam' : 'Certificate & Progress'}
+              </button>
             </div>
 
-            <p style={{ color: '#cbd5e1', fontSize: '0.94rem', maxWidth: 760, lineHeight: 1.6 }}>
-              {activeLesson?.description || 'Watch the lesson and mark it complete to track your progress.'}
-            </p>
+            {/* Tab 1: Overview */}
+            {activePanelTab === 'overview' && (
+              <div style={{ display: 'grid', gap: 16 }}>
+                <p style={{ color: '#cbd5e1', fontSize: '0.92rem', lineHeight: 1.65 }}>
+                  {activeLesson?.description ||
+                    course.description ||
+                    'Watch this lecture carefully — your pause position is saved automatically so you can resume right where you left off.'}
+                </p>
+
+                {learnBullets.length > 0 && (
+                  <div
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.04)',
+                      border: '1px solid rgba(226, 232, 240, 0.12)',
+                      borderRadius: 14,
+                      padding: '14px 16px',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10 }}>
+                      What You Will Master
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
+                      {learnBullets.map((item, i) => (
+                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', color: '#e2e8f0' }}>
+                          <CheckCircle2 size={14} color="#34d399" style={{ flexShrink: 0 }} />
+                          <span>{item}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Tab 2: Certification / Progress */}
+            {activePanelTab === 'certificate' && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 16,
+                  padding: 18,
+                  borderRadius: 14,
+                  background: 'rgba(255, 255, 255, 0.04)',
+                  border: '1px solid rgba(226, 232, 240, 0.14)',
+                }}
+              >
+                <div style={{ minWidth: 240, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                    <Award size={19} color="#fbbf24" />
+                    <strong style={{ fontSize: '1rem', color: '#f8fafc' }}>
+                      {course.contentType === 'CourseWithCertification'
+                        ? 'Final Certification Exam & Verified Certificate'
+                        : 'Course Completion Certificate'}
+                    </strong>
+                  </div>
+                  <p style={{ fontSize: '0.85rem', color: '#94a3b8', lineHeight: 1.55 }}>
+                    You have completed <strong style={{ color: '#f8fafc' }}>{completedCount} of {flatLessons.length}</strong> lessons ({progressPercent}%).
+                    {progressPercent >= 100
+                      ? ' You have unlocked your next milestone!'
+                      : ' Finish all lessons to reach 100% and unlock your certificate.'}
+                  </p>
+                </div>
+
+                {course.contentType === 'CourseWithCertification' && hasQuiz ? (
+                  progressPercent >= 100 ? (
+                    <Link to={`/quiz/${course.id}`} className="btn btn-gold">
+                      <Award size={16} /> Take Certification Exam
+                    </Link>
+                  ) : (
+                    <span className="badge badge-bestseller" style={{ padding: '8px 14px' }}>
+                      <Lock size={13} /> Complete 100% to Unlock
+                    </span>
+                  )
+                ) : progressPercent >= 100 ? (
+                  <button type="button" className="btn btn-gold" onClick={handleClaimCompletionCert}>
+                    <Award size={16} /> Claim Completion Certificate
+                  </button>
+                ) : (
+                  <span className="badge badge-purple" style={{ padding: '8px 14px' }}>
+                    {100 - progressPercent}% Remaining
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Right: Course Content Playlist Sidebar */}
+        {/* ==================== RIGHT: CURRICULUM DRAWER ==================== */}
         <aside className="player-sidebar">
           <div
             style={{
-              padding: '16px',
-              background: 'rgba(255, 255, 255, 0.06)',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.14)',
+              padding: '18px 16px 16px',
+              background: 'rgba(255, 255, 255, 0.04)',
+              borderBottom: '1px solid rgba(226, 232, 240, 0.14)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <strong style={{ fontSize: '0.95rem', color: '#f8fafc' }}>Course Content</strong>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#38bdf8' }}>
-                {progressPercent}% complete
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <strong style={{ fontSize: '0.96rem', color: '#f8fafc', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                <Layers size={16} color="#7dd3fc" /> Course Content
+              </strong>
+              <span
+                style={{
+                  fontSize: '0.76rem',
+                  fontWeight: 800,
+                  color: progressPercent >= 100 ? '#34d399' : '#7dd3fc',
+                  background: progressPercent >= 100 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(125, 211, 252, 0.14)',
+                  padding: '2px 9px',
+                  borderRadius: 999,
+                }}
+              >
+                {progressPercent}%
               </span>
             </div>
+
+            <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginBottom: 10 }}>
+              {completedCount} of {flatLessons.length} lessons completed
+            </div>
+
             <div className="progress-track">
               <div className="progress-fill" style={{ width: `${progressPercent}%` }} />
             </div>
@@ -299,7 +523,7 @@ export default function CoursePlayerPage() {
                   className="btn btn-gold btn-sm"
                   style={{ width: '100%', marginTop: 14 }}
                 >
-                  <Award size={16} /> Take Certification Exam
+                  <Award size={15} /> Take Certification Exam
                 </Link>
               ) : (
                 <div
@@ -307,17 +531,17 @@ export default function CoursePlayerPage() {
                     marginTop: 12,
                     padding: '9px 11px',
                     borderRadius: 10,
-                    background: 'rgba(255,255,255,0.08)',
-                    border: '1px solid rgba(255,255,255,0.16)',
-                    fontSize: '0.78rem',
+                    background: 'rgba(255,255,255,0.05)',
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    fontSize: '0.76rem',
                     color: '#cbd5e1',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 6,
+                    gap: 7,
                   }}
                 >
                   <Lock size={14} color="#fbbf24" style={{ flexShrink: 0 }} />
-                  Complete all lessons (100%) to unlock Certification Exam
+                  Complete 100% to unlock Certification Exam
                 </div>
               )
             ) : progressPercent >= 100 ? (
@@ -325,70 +549,93 @@ export default function CoursePlayerPage() {
                 type="button"
                 className="btn btn-gold btn-sm"
                 style={{ width: '100%', marginTop: 14 }}
-                onClick={async () => {
-                  try {
-                    await api.post(`/learning/courses/${course.id}/claim-completion-certificate`);
-                    navigate('/certificates');
-                  } catch (err) {
-                    showToast(err.response?.data?.message || 'Could not claim certificate.');
-                  }
-                }}
+                onClick={handleClaimCompletionCert}
               >
-                <Award size={16} /> Claim Completion Certificate
+                <Award size={15} /> Claim Completion Certificate
               </button>
             ) : null}
           </div>
 
-          {sections.map((sec) => (
-            <div key={sec.id}>
-              <div
-                style={{
-                  padding: '11px 16px',
-                  fontWeight: 800,
-                  fontSize: '0.82rem',
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  color: '#bae6fd',
-                  borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
-                }}
-              >
-                {sec.title}
-              </div>
-              {sec.lessons.map((lesson, idx) => {
-                const isActive = activeLesson?.id === lesson.id;
-                return (
-                  <div
-                    key={lesson.id}
-                    className={`playlist-item ${isActive ? 'active' : ''}`}
-                    onClick={() => {
-                      if (videoRef.current && activeLesson && videoRef.current.currentTime > 1) {
-                        persistPosition(activeLesson.id, videoRef.current.currentTime, true);
-                      }
-                      setActiveLesson(lesson);
-                    }}
+          <div style={{ flex: 1 }}>
+            {sections.map((sec, sIdx) => {
+              const isOpen = openModules[sec.id] !== false;
+              const secDone = (sec.lessons || []).filter((l) => l.isCompleted).length;
+              return (
+                <div key={sec.id}>
+                  <button
+                    type="button"
+                    className="curriculum-module-btn"
+                    onClick={() => setOpenModules((prev) => ({ ...prev, [sec.id]: !isOpen }))}
                   >
-                    {lesson.isCompleted ? (
-                      <CheckCircle2 size={18} color="#10b981" style={{ flexShrink: 0, marginTop: 2 }} />
-                    ) : (
-                      <Circle size={18} color="#9ca3af" style={{ flexShrink: 0, marginTop: 2 }} />
-                    )}
-                    <div>
-                      <div style={{ fontSize: '0.88rem', fontWeight: isActive ? 700 : 500 }}>
-                        {idx + 1}. {lesson.title}
-                      </div>
-                      <div style={{ fontSize: '0.76rem', color: '#94a3b8', marginTop: 2, display: 'flex', gap: 8, alignItems: 'center' }}>
-                        <span>{Math.max(1, Math.round(lesson.durationSeconds / 60))} min</span>
-                        {!lesson.isCompleted && (lesson.watchedSeconds || 0) > 1 && (
-                          <span style={{ color: '#38bdf8', fontWeight: 700 }}>
-                            • Paused at {formatTimestamp(lesson.watchedSeconds)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
+                    <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span style={{ fontSize: '0.7rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        Module {sIdx + 1}
+                      </span>
+                      <span style={{ color: '#f8fafc' }}>{sec.title}</span>
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.74rem', color: '#94a3b8' }}>
+                      <span>
+                        {secDone}/{(sec.lessons || []).length}
+                      </span>
+                      {isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                    </span>
+                  </button>
+
+                  {isOpen &&
+                    (sec.lessons || []).map((lesson, idx) => {
+                      const isActive = activeLesson?.id === lesson.id;
+                      return (
+                        <div
+                          key={lesson.id}
+                          className={`playlist-item ${isActive ? 'active' : ''}`}
+                          onClick={() => switchLesson(lesson)}
+                        >
+                          {lesson.isCompleted ? (
+                            <CheckCircle2 size={17} color="#34d399" style={{ flexShrink: 0, marginTop: 2 }} />
+                          ) : isActive ? (
+                            <Play size={16} color="#7dd3fc" fill="#7dd3fc" style={{ flexShrink: 0, marginTop: 2 }} />
+                          ) : (
+                            <Circle size={17} color="#64748b" style={{ flexShrink: 0, marginTop: 2 }} />
+                          )}
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div
+                              style={{
+                                fontSize: '0.86rem',
+                                fontWeight: isActive ? 700 : 500,
+                                color: isActive ? '#ffffff' : '#e2e8f0',
+                                lineHeight: 1.35,
+                              }}
+                            >
+                              {idx + 1}. {lesson.title}
+                            </div>
+                            <div
+                              style={{
+                                fontSize: '0.74rem',
+                                color: '#94a3b8',
+                                marginTop: 4,
+                                display: 'flex',
+                                gap: 8,
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                              }}
+                            >
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                                <Clock size={11} /> {Math.max(1, Math.round((lesson.durationSeconds || 600) / 60))} min
+                              </span>
+                              {!lesson.isCompleted && (lesson.watchedSeconds || 0) > 1 && (
+                                <span style={{ color: '#7dd3fc', fontWeight: 700 }}>
+                                  • Paused {formatTimestamp(lesson.watchedSeconds)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              );
+            })}
+          </div>
 
           {!detail.isEnrolled && Number(course.price) > 0 && (
             <div
@@ -400,7 +647,7 @@ export default function CoursePlayerPage() {
                 border: '1px solid rgba(251, 191, 36, 0.4)',
                 display: 'grid',
                 gap: 10,
-                fontSize: '0.82rem',
+                fontSize: '0.8rem',
                 color: '#fde68a',
               }}
             >

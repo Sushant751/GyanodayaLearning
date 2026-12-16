@@ -105,6 +105,7 @@ public class LocalVideoStorageService : IVideoStorageService
         if (!Directory.Exists(_rootPath)) return new List<VideoFileInfo>();
         return Directory.GetFiles(_rootPath)
             .Select(path => new FileInfo(path))
+            .Where(f => _allowedExtensions.Contains(f.Extension.ToLowerInvariant()))
             .OrderByDescending(f => f.CreationTimeUtc)
             .Select(f => new VideoFileInfo(
                 f.Name,

@@ -205,15 +205,23 @@ export default function Sidebar({ open, collapsed = false, onToggleCollapse, onC
             })}
           </div>
         ) : (
-          /* STUDENT SIDE MENU — Only show sections that are non-empty */
+          /* STUDENT SIDE MENU — Dashboard first + Browse Catalog + non-empty sections */
           <div className="sidebar-group">
             <Link
-              to="/"
+              to="/my-learning"
               onClick={onClose}
-              title="Home"
-              className={`sidebar-item ${location.pathname === '/' ? 'active' : ''}`}
+              title="My Dashboard"
+              className={`sidebar-item ${location.pathname === '/my-learning' || location.pathname === '/' ? 'active' : ''}`}
             >
-              <Home size={18} /> {!collapsed && <span>Home</span>}
+              <GraduationCap size={18} /> {!collapsed && <span>My Dashboard</span>}
+            </Link>
+            <Link
+              to="/explore"
+              onClick={onClose}
+              title="Browse Courses"
+              className={`sidebar-item ${location.pathname === '/explore' ? 'active' : ''}`}
+            >
+              <BookOpen size={18} /> {!collapsed && <span>Browse Courses</span>}
             </Link>
             {availability.hasMocks && (
               <Link
@@ -223,16 +231,6 @@ export default function Sidebar({ open, collapsed = false, onToggleCollapse, onC
                 className={`sidebar-item ${location.pathname.startsWith('/mock-tests') ? 'active' : ''}`}
               >
                 <FileCheck2 size={18} /> {!collapsed && <span>Mock Tests</span>}
-              </Link>
-            )}
-            {availability.hasMyCourses && (
-              <Link
-                to="/my-learning"
-                onClick={onClose}
-                title="My Dashboard"
-                className={`sidebar-item ${location.pathname === '/my-learning' ? 'active' : ''}`}
-              >
-                <GraduationCap size={18} /> {!collapsed && <span>My Dashboard</span>}
               </Link>
             )}
             {availability.hasCertificates && (

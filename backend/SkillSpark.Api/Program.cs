@@ -1,3 +1,4 @@
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http.Features;
@@ -11,6 +12,24 @@ var builder = WebApplication.CreateBuilder(args);
 // Controllers & Swagger
 builder.Services.AddControllers();
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("CloudflareCdn").ConfigurePrimaryHttpMessageHandler(() =>
+{
+    var handler = new SocketsHttpHandler();
+    var sslCertFile = Environment.GetEnvironmentVariable("SSL_CERT_FILE");
+    if (!string.IsNullOrWhiteSpace(sslCertFile) && File.Exists(sslCertFile))
+    {
+        var customRoots = new X509Certificate2Collection();
+        customRoots.ImportFromPemFile(sslCertFile);
+        var policy = new X509ChainPolicy
+        {
+            TrustMode = X509ChainTrustMode.CustomRootTrust,
+            RevocationMode = X509RevocationMode.NoCheck
+        };
+        policy.CustomTrustStore.AddRange(customRoots);
+        handler.SslOptions.CertificateChainPolicy = policy;
+    }
+    return handler;
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -34,6 +53,8 @@ builder.Services.AddScoped<AccessRepository>();
 
 // Video Storage & Auth Services
 builder.Services.AddSingleton<IVideoStorageService, LocalVideoStorageService>();
+builder.Services.AddSingleton<IVideoTokenService, VideoTokenService>();
+builder.Services.AddSingleton<CloudflareR2Service>();
 builder.Services.AddSingleton<IJwtService, JwtService>();
 
 // JWT Authentication
@@ -90,6 +111,12 @@ if (app.Environment.IsDevelopment())
 app.UseCors("FrontendPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapGet("/api/health", () => Results.Ok(new
+{
+    status = "Healthy",
+    service = "Gyanodaya Learning API",
+    utcTime = DateTime.UtcNow
+}));
 app.MapControllers();
 
 app.Run();

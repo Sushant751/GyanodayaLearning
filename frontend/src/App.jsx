@@ -100,7 +100,19 @@ function AppLayout() {
         <div className="app-content">
           <main style={{ flex: 1 }}>
             <Routes>
-              <Route path="/" element={<HomePage />} />
+              <Route
+                path="/"
+                element={
+                  user?.role === 'Admin' ? (
+                    <InstructorStudioPage />
+                  ) : user ? (
+                    <MyLearningPage />
+                  ) : (
+                    <HomePage />
+                  )
+                }
+              />
+              <Route path="/explore" element={<HomePage />} />
               <Route path="/courses/:id" element={<CourseDetailPage />} />
               <Route path="/learn/:id" element={<CoursePlayerPage />} />
               <Route path="/quiz/:courseId" element={<QuizPage />} />
@@ -117,19 +129,21 @@ function AppLayout() {
             </Routes>
           </main>
 
-          <footer className="footer">
-            <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
-              <strong style={{ color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                <img src="/logo.jpg" alt="Gyanodaya Learning" style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover' }} />
-                Gyanodaya Learning
-              </strong>
-              <div style={{ display: 'flex', gap: 20, fontSize: '0.86rem' }}>
-                <Link to="/">Home</Link>
-                {availability.hasMocks && <Link to="/mock-tests">Mock Tests</Link>}
-                <Link to="/verify">Verify Cert</Link>
+          {!location.pathname.startsWith('/learn/') && (
+            <footer className="footer">
+              <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
+                <strong style={{ color: '#fff', display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                  <img src="/logo.jpg" alt="Gyanodaya Learning" style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover' }} />
+                  Gyanodaya Learning
+                </strong>
+                <div style={{ display: 'flex', gap: 20, fontSize: '0.86rem' }}>
+                  <Link to="/">Home</Link>
+                  {availability.hasMocks && <Link to="/mock-tests">Mock Tests</Link>}
+                  <Link to="/verify">Verify Cert</Link>
+                </div>
               </div>
-            </div>
-          </footer>
+            </footer>
+          )}
         </div>
       </div>
     </div>

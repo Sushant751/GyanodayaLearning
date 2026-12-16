@@ -11,7 +11,8 @@ export default function Navbar({ onToggleSidebar, availability = {} }) {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    navigate(`/?search=${encodeURIComponent(query.trim())}`);
+    const base = user ? '/explore' : '/';
+    navigate(`${base}?search=${encodeURIComponent(query.trim())}`);
   };
 
   return (
@@ -28,7 +29,10 @@ export default function Navbar({ onToggleSidebar, availability = {} }) {
           </button>
         )}
 
-        <Link to={user?.role === 'Admin' ? '/admin?tab=dashboard' : '/'} className="logo brand-font">
+        <Link
+          to={user?.role === 'Admin' ? '/admin?tab=dashboard' : user ? '/my-learning' : '/'}
+          className="logo brand-font"
+        >
           <img
             src="/logo.jpg"
             alt="Gyanodaya Learning"

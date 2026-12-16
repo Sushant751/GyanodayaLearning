@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SkillSpark.Api.Models;
 using SkillSpark.Api.Repositories;
+using SkillSpark.Api.Services;
 
 namespace SkillSpark.Api.Controllers;
 
@@ -13,12 +14,24 @@ public class CoursesController : ControllerBase
     private readonly CourseRepository _courses;
     private readonly LearningRepository _learning;
     private readonly SubscriptionRepository _subs;
+    private readonly IVideoTokenService _videoTokens;
+    private readonly CloudflareR2Service _r2;
+    private readonly StorageSettingsRepository _storageSettings;
 
-    public CoursesController(CourseRepository courses, LearningRepository learning, SubscriptionRepository subs)
+    public CoursesController(
+        CourseRepository courses,
+        LearningRepository learning,
+        SubscriptionRepository subs,
+        IVideoTokenService videoTokens,
+        CloudflareR2Service r2,
+        StorageSettingsRepository storageSettings)
     {
         _courses = courses;
         _learning = learning;
         _subs = subs;
+        _videoTokens = videoTokens;
+        _r2 = r2;
+        _storageSettings = storageSettings;
     }
 
     private int? GetCurrentUserId()
@@ -73,6 +86,25 @@ public class CoursesController : ControllerBase
 
         var hasFullAccess = isEnrolled || course.Price <= 0 || User.IsInRole("Admin");
         var visibleSections = hasFullAccess ? sections : sections.Take(1).ToList();
+
+        // Sign all visible lesson video URLs (Cloudflare R2 SigV4 Pre-Signed URL or Local HMAC Token)
+        var hasR2Videos = visibleSections.Any(s => s.Lessons.Any(l => !string.IsNullOrWhiteSpace(l.VideoUrl) && l.VideoUrl.StartsWith("r2://", StringComparison.OrdinalIgnoreCase)));
+        StorageSetting? storageCfg = hasR2Videos ? await _storageSettings.GetAsync() : null;
+
+        foreach (var sec in visibleSections)
+        {
+            foreach (var lesson in sec.Lessons)
+            {
+                if (!string.IsNullOrWhiteSpace(lesson.VideoUrl) && lesson.VideoUrl.StartsWith("r2://", StringComparison.OrdinalIgnoreCase) && CloudflareR2Service.IsConfigured(storageCfg))
+                {
+                    lesson.VideoUrl = _r2.GeneratePresignedGetUrl(storageCfg!, lesson.VideoUrl, validMinutes: 20, userId: userId ?? 0);
+                }
+                else
+                {
+                    lesson.VideoUrl = _videoTokens.SignStreamUrl(lesson.VideoUrl, userId ?? 0, validMinutes: 20);
+                }
+            }
+        }
 
         var hasCertExam = course.ContentType == "CourseWithCertification" && quiz != null && quiz.Questions.Count > 0;
         return Ok(new CourseDetailResponse(course, visibleSections, reviews, isEnrolled, false, progressPercent, hasCertExam));
