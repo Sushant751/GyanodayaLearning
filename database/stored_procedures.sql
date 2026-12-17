@@ -1944,3 +1944,458 @@ BEGIN
     END CATCH
 END
 GO
+
+
+-- ==================== 9. BIOMETRIC ATTENDANCE & PAYROLL MANAGEMENT ====================
+
+CREATE OR ALTER PROCEDURE dbo.sp_BiometricDevice_GetAll
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        SELECT Id, DeviceName, Brand, SerialNumber, ConnectionMode, IpAddress, Port,
+               BranchLocation, ApiKey, IsActive, LastSyncAt, CreatedAt
+        FROM dbo.BiometricDevices
+        ORDER BY Id DESC;
+    END TRY
+    BEGIN CATCH
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_BiometricDevice_Save
+    @Id INT = 0,
+    @DeviceName NVARCHAR(120),
+    @Brand NVARCHAR(60),
+    @SerialNumber NVARCHAR(120),
+    @ConnectionMode NVARCHAR(30),
+    @IpAddress NVARCHAR(60) = NULL,
+    @Port INT = 4370,
+    @BranchLocation NVARCHAR(120) = NULL,
+    @ApiKey NVARCHAR(120),
+    @IsActive BIT = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            IF @Id > 0 AND EXISTS (SELECT 1 FROM dbo.BiometricDevices WHERE Id = @Id)
+            BEGIN
+                UPDATE dbo.BiometricDevices
+                SET DeviceName = @DeviceName,
+                    Brand = @Brand,
+                    SerialNumber = @SerialNumber,
+                    ConnectionMode = @ConnectionMode,
+                    IpAddress = @IpAddress,
+                    Port = @Port,
+                    BranchLocation = @BranchLocation,
+                    ApiKey = @ApiKey,
+                    IsActive = @IsActive
+                WHERE Id = @Id;
+            END
+            ELSE
+            BEGIN
+                INSERT INTO dbo.BiometricDevices
+                    (DeviceName, Brand, SerialNumber, ConnectionMode, IpAddress, Port, BranchLocation, ApiKey, IsActive)
+                VALUES
+                    (@DeviceName, @Brand, @SerialNumber, @ConnectionMode, @IpAddress, @Port, @BranchLocation, @ApiKey, @IsActive);
+                SET @Id = CAST(SCOPE_IDENTITY() AS INT);
+            END
+        COMMIT TRANSACTION;
+
+        SELECT Id, DeviceName, Brand, SerialNumber, ConnectionMode, IpAddress, Port,
+               BranchLocation, ApiKey, IsActive, LastSyncAt, CreatedAt
+        FROM dbo.BiometricDevices WHERE Id = @Id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_BiometricDevice_Delete
+    @Id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            DELETE FROM dbo.BiometricDevices WHERE Id = @Id;
+            DECLARE @Affected INT = @@ROWCOUNT;
+        COMMIT TRANSACTION;
+        SELECT @Affected AS RowsAffected;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_BiometricMap_GetAll
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        SELECT
+            u.Id AS UserId,
+            u.FullName,
+            u.Email,
+            u.Role,
+            ISNULL(m.Id, 0) AS MapId,
+            ISNULL(m.BiometricEnrollId, '') AS BiometricEnrollId,
+            ISNULL(m.BaseMonthlySalary, 25000.00) AS BaseMonthlySalary,
+            ISNULL(m.ShiftStart, '09:30') AS ShiftStart,
+            ISNULL(m.ShiftEnd, '18:30') AS ShiftEnd,
+            ISNULL(m.GraceMinutes, 15) AS GraceMinutes,
+            ISNULL(m.IsActive, 1) AS IsActive
+        FROM dbo.Users u
+        LEFT JOIN dbo.EmployeeBiometricMap m ON m.UserId = u.Id
+        WHERE u.Role <> 'Student'
+        ORDER BY u.FullName ASC;
+    END TRY
+    BEGIN CATCH
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_BiometricMap_Save
+    @UserId INT,
+    @BiometricEnrollId NVARCHAR(60),
+    @BaseMonthlySalary DECIMAL(12,2),
+    @ShiftStart NVARCHAR(10),
+    @ShiftEnd NVARCHAR(10),
+    @GraceMinutes INT,
+    @IsActive BIT = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            IF EXISTS (SELECT 1 FROM dbo.EmployeeBiometricMap WHERE UserId = @UserId)
+            BEGIN
+                UPDATE dbo.EmployeeBiometricMap
+                SET BiometricEnrollId = @BiometricEnrollId,
+                    BaseMonthlySalary = @BaseMonthlySalary,
+                    ShiftStart = @ShiftStart,
+                    ShiftEnd = @ShiftEnd,
+                    GraceMinutes = @GraceMinutes,
+                    IsActive = @IsActive,
+                    UpdatedAt = GETUTCDATE()
+                WHERE UserId = @UserId;
+            END
+            ELSE
+            BEGIN
+                INSERT INTO dbo.EmployeeBiometricMap (UserId, BiometricEnrollId, BaseMonthlySalary, ShiftStart, ShiftEnd, GraceMinutes, IsActive)
+                VALUES (@UserId, @BiometricEnrollId, @BaseMonthlySalary, @ShiftStart, @ShiftEnd, @GraceMinutes, @IsActive);
+            END
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_AttendancePunch_Record
+    @UserId INT,
+    @DeviceId INT = NULL,
+    @PunchTime DATETIME2 = NULL,
+    @PunchType NVARCHAR(15) = 'IN',
+    @VerifyMode NVARCHAR(30) = 'Fingerprint',
+    @Source NVARCHAR(30) = 'Biometric'
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            DECLARE @ActualTime DATETIME2 = ISNULL(@PunchTime, GETUTCDATE());
+            INSERT INTO dbo.AttendancePunches (UserId, DeviceId, PunchTime, PunchType, VerifyMode, Source)
+            VALUES (@UserId, @DeviceId, @ActualTime, @PunchType, @VerifyMode, @Source);
+
+            IF @DeviceId IS NOT NULL
+                UPDATE dbo.BiometricDevices SET LastSyncAt = GETUTCDATE() WHERE Id = @DeviceId;
+
+            DECLARE @NewId INT = CAST(SCOPE_IDENTITY() AS INT);
+        COMMIT TRANSACTION;
+
+        SELECT @NewId AS Id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_AttendancePunch_GetRecent
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        SELECT TOP 50
+            p.Id, p.UserId, u.FullName, u.Role, p.DeviceId,
+            ISNULL(d.DeviceName, 'Manual Entry') AS DeviceName,
+            p.PunchTime, p.PunchType, p.VerifyMode, p.Source
+        FROM dbo.AttendancePunches p
+        INNER JOIN dbo.Users u ON p.UserId = u.Id
+        LEFT JOIN dbo.BiometricDevices d ON p.DeviceId = d.Id
+        ORDER BY p.PunchTime DESC;
+    END TRY
+    BEGIN CATCH
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_PayrollRun_GetByMonth
+    @PayMonth NVARCHAR(7)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        SELECT TOP 1 Id, PayMonth, Status, TotalEmployees, TotalNetPay,
+               ApprovedBy, ApprovedAt, LockedBy, LockedAt, CreatedAt, UpdatedAt
+        FROM dbo.PayrollRuns
+        WHERE PayMonth = @PayMonth;
+    END TRY
+    BEGIN CATCH
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_PayrollRun_GetItems
+    @PayrollRunId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        SELECT pi.Id, pi.PayrollRunId, pi.UserId, u.FullName, u.Email, u.Role,
+               pi.WorkingDays, pi.PresentDays, pi.AbsentDays,
+               pi.BaseSalary, pi.Allowances, pi.Deductions, pi.NetPay
+        FROM dbo.PayrollItems pi
+        INNER JOIN dbo.Users u ON pi.UserId = u.Id
+        WHERE pi.PayrollRunId = @PayrollRunId
+        ORDER BY u.FullName ASC;
+    END TRY
+    BEGIN CATCH
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_PayrollRun_Generate
+    @PayMonth NVARCHAR(7),
+    @PerformedBy NVARCHAR(150),
+    @WorkingDays INT = 26
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            DECLARE @RunId INT;
+            DECLARE @CurrentStatus NVARCHAR(20);
+            SELECT TOP 1 @RunId = Id, @CurrentStatus = Status FROM dbo.PayrollRuns WHERE PayMonth = @PayMonth;
+
+            IF @CurrentStatus = 'Locked'
+                THROW 50020, 'Payroll for this month is LOCKED. Unlock it first with an audit reason before regenerating.', 1;
+
+            IF @RunId IS NULL
+            BEGIN
+                INSERT INTO dbo.PayrollRuns (PayMonth, Status) VALUES (@PayMonth, 'Draft');
+                SET @RunId = CAST(SCOPE_IDENTITY() AS INT);
+            END
+            ELSE
+            BEGIN
+                UPDATE dbo.PayrollRuns SET Status = 'Draft', UpdatedAt = GETUTCDATE() WHERE Id = @RunId;
+                DELETE FROM dbo.PayrollItems WHERE PayrollRunId = @RunId;
+            END
+
+            -- Populate PayrollItems for all non-student staff/admin/instructors
+            INSERT INTO dbo.PayrollItems (PayrollRunId, UserId, WorkingDays, PresentDays, AbsentDays, BaseSalary, Allowances, Deductions, NetPay)
+            SELECT
+                @RunId,
+                u.Id,
+                @WorkingDays,
+                CASE
+                    WHEN ISNULL(att.PunchDays, 0) = 0 THEN @WorkingDays
+                    WHEN att.PunchDays > @WorkingDays THEN @WorkingDays
+                    ELSE att.PunchDays
+                END AS PresentDays,
+                CASE
+                    WHEN ISNULL(att.PunchDays, 0) = 0 THEN 0
+                    WHEN att.PunchDays >= @WorkingDays THEN 0
+                    ELSE @WorkingDays - att.PunchDays
+                END AS AbsentDays,
+                ISNULL(m.BaseMonthlySalary, 25000.00) AS BaseSalary,
+                0.00 AS Allowances,
+                CASE
+                    WHEN ISNULL(att.PunchDays, 0) = 0 OR att.PunchDays >= @WorkingDays THEN 0.00
+                    ELSE ROUND((ISNULL(m.BaseMonthlySalary, 25000.00) / @WorkingDays) * (@WorkingDays - att.PunchDays), 2)
+                END AS Deductions,
+                CASE
+                    WHEN ISNULL(att.PunchDays, 0) = 0 OR att.PunchDays >= @WorkingDays THEN ISNULL(m.BaseMonthlySalary, 25000.00)
+                    ELSE ROUND(ISNULL(m.BaseMonthlySalary, 25000.00) - ((ISNULL(m.BaseMonthlySalary, 25000.00) / @WorkingDays) * (@WorkingDays - att.PunchDays)), 2)
+                END AS NetPay
+            FROM dbo.Users u
+            LEFT JOIN dbo.EmployeeBiometricMap m ON m.UserId = u.Id
+            LEFT JOIN (
+                SELECT UserId, COUNT(DISTINCT CAST(PunchTime AS DATE)) AS PunchDays
+                FROM dbo.AttendancePunches
+                WHERE FORMAT(PunchTime, 'yyyy-MM') = @PayMonth
+                GROUP BY UserId
+            ) att ON att.UserId = u.Id
+            WHERE u.Role <> 'Student';
+
+            UPDATE dbo.PayrollRuns
+            SET TotalEmployees = (SELECT COUNT(*) FROM dbo.PayrollItems WHERE PayrollRunId = @RunId),
+                TotalNetPay = ISNULL((SELECT SUM(NetPay) FROM dbo.PayrollItems WHERE PayrollRunId = @RunId), 0),
+                UpdatedAt = GETUTCDATE()
+            WHERE Id = @RunId;
+
+            INSERT INTO dbo.PayrollAuditLogs (PayrollRunId, Action, PerformedBy, Reason)
+            VALUES (@RunId, 'Generated', @PerformedBy, 'Generated/recalculated payroll for ' + @PayMonth);
+        COMMIT TRANSACTION;
+
+        SELECT @RunId AS Id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_PayrollItem_Update
+    @ItemId INT,
+    @PresentDays INT,
+    @Allowances DECIMAL(12,2),
+    @Deductions DECIMAL(12,2),
+    @PerformedBy NVARCHAR(150)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            DECLARE @RunId INT, @Status NVARCHAR(20), @WorkingDays INT, @BaseSalary DECIMAL(12,2);
+            SELECT @RunId = pi.PayrollRunId, @Status = r.Status, @WorkingDays = pi.WorkingDays, @BaseSalary = pi.BaseSalary
+            FROM dbo.PayrollItems pi
+            INNER JOIN dbo.PayrollRuns r ON r.Id = pi.PayrollRunId
+            WHERE pi.Id = @ItemId;
+
+            IF @RunId IS NULL THROW 50021, 'Payroll item not found.', 1;
+            IF @Status = 'Locked' THROW 50022, 'Payroll is LOCKED. Unlock it first before editing.', 1;
+
+            DECLARE @SafePresent INT = CASE WHEN @PresentDays < 0 THEN 0 WHEN @PresentDays > @WorkingDays THEN @WorkingDays ELSE @PresentDays END;
+            DECLARE @Absent INT = @WorkingDays - @SafePresent;
+            DECLARE @NetPay DECIMAL(12,2) = ROUND(@BaseSalary + @Allowances - @Deductions, 2);
+            IF @NetPay < 0 SET @NetPay = 0;
+
+            UPDATE dbo.PayrollItems
+            SET PresentDays = @SafePresent,
+                AbsentDays = @Absent,
+                Allowances = @Allowances,
+                Deductions = @Deductions,
+                NetPay = @NetPay
+            WHERE Id = @ItemId;
+
+            UPDATE dbo.PayrollRuns
+            SET TotalNetPay = ISNULL((SELECT SUM(NetPay) FROM dbo.PayrollItems WHERE PayrollRunId = @RunId), 0),
+                UpdatedAt = GETUTCDATE()
+            WHERE Id = @RunId;
+
+            INSERT INTO dbo.PayrollAuditLogs (PayrollRunId, Action, PerformedBy, Reason)
+            VALUES (@RunId, 'Updated', @PerformedBy, 'Adjusted allowances/deductions on item #' + CAST(@ItemId AS NVARCHAR(20)));
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_PayrollRun_SetStatus
+    @PayrollRunId INT,
+    @TargetStatus NVARCHAR(20),
+    @PerformedBy NVARCHAR(150),
+    @Reason NVARCHAR(500) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+            DECLARE @CurrentStatus NVARCHAR(20);
+            SELECT @CurrentStatus = Status FROM dbo.PayrollRuns WHERE Id = @PayrollRunId;
+            IF @CurrentStatus IS NULL THROW 50023, 'Payroll run not found.', 1;
+
+            IF @TargetStatus = 'Approved'
+            BEGIN
+                IF @CurrentStatus = 'Locked' THROW 50024, 'Payroll is already locked. Unlock it first.', 1;
+                UPDATE dbo.PayrollRuns
+                SET Status = 'Approved', ApprovedBy = @PerformedBy, ApprovedAt = GETUTCDATE(), UpdatedAt = GETUTCDATE()
+                WHERE Id = @PayrollRunId;
+
+                INSERT INTO dbo.PayrollAuditLogs (PayrollRunId, Action, PerformedBy, Reason)
+                VALUES (@PayrollRunId, 'Approved', @PerformedBy, ISNULL(NULLIF(@Reason, ''), 'Approved payroll for disbursement'));
+            END
+            ELSE IF @TargetStatus = 'Locked'
+            BEGIN
+                UPDATE dbo.PayrollRuns
+                SET Status = 'Locked', LockedBy = @PerformedBy, LockedAt = GETUTCDATE(),
+                    ApprovedBy = ISNULL(ApprovedBy, @PerformedBy), ApprovedAt = ISNULL(ApprovedAt, GETUTCDATE()),
+                    UpdatedAt = GETUTCDATE()
+                WHERE Id = @PayrollRunId;
+
+                INSERT INTO dbo.PayrollAuditLogs (PayrollRunId, Action, PerformedBy, Reason)
+                VALUES (@PayrollRunId, 'Locked', @PerformedBy, ISNULL(NULLIF(@Reason, ''), 'Locked payroll — frozen for payslips & bank payout'));
+            END
+            ELSE IF @TargetStatus = 'Draft'
+            BEGIN
+                IF @Reason IS NULL OR LEN(LTRIM(RTRIM(@Reason))) < 3
+                    THROW 50025, 'An unlock reason is required to unlock a payroll.', 1;
+
+                UPDATE dbo.PayrollRuns
+                SET Status = 'Draft', LockedBy = NULL, LockedAt = NULL, UpdatedAt = GETUTCDATE()
+                WHERE Id = @PayrollRunId;
+
+                INSERT INTO dbo.PayrollAuditLogs (PayrollRunId, Action, PerformedBy, Reason)
+                VALUES (@PayrollRunId, 'Unlocked', @PerformedBy, @Reason);
+            END
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_PayrollAudit_GetByRun
+    @PayrollRunId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    BEGIN TRY
+        SELECT Id, PayrollRunId, Action, PerformedBy, Reason, CreatedAt
+        FROM dbo.PayrollAuditLogs
+        WHERE PayrollRunId = @PayrollRunId
+        ORDER BY CreatedAt DESC, Id DESC;
+    END TRY
+    BEGIN CATCH
+        THROW;
+    END CATCH
+END
+GO

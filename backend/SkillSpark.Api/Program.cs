@@ -49,6 +49,7 @@ builder.Services.AddScoped<MockTestRepository>();
 builder.Services.AddScoped<SubscriptionRepository>();
 builder.Services.AddScoped<PaymentRepository>();
 builder.Services.AddScoped<StorageSettingsRepository>();
+builder.Services.AddScoped<PayrollRepository>();
 builder.Services.AddScoped<AccessRepository>();
 
 // Video Storage & Auth Services

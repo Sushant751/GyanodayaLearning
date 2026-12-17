@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import HrPayrollSection from '../components/HrPayrollSection';
 
 const createEmptyLesson = () => ({
   title: '',
@@ -2609,6 +2610,11 @@ export default function InstructorStudioPage() {
             <PlusCircle size={16} /> Create User
           </button>
         </form>
+      )}
+
+      {/* ==================== BIOMETRIC CONFIG & PAYROLL MANAGEMENT ==================== */}
+      {(activeTab === 'biometric' || activeTab === 'payroll') && (
+        <HrPayrollSection mode={activeTab} notify={notify} />
       )}
 
       {/* ==================== MANAGE ROLES ==================== */}

@@ -19,6 +19,8 @@ import {
   Menu as MenuIcon,
   Settings,
   HardDrive,
+  Fingerprint,
+  Wallet,
   Circle,
   Sparkles,
   PanelLeftClose,
@@ -49,6 +51,8 @@ const ICON_MAP = {
   Menu: MenuIcon,
   Settings,
   HardDrive,
+  Fingerprint,
+  Wallet,
   Sparkles,
   Circle,
 };
