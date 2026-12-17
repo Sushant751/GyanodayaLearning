@@ -341,6 +341,38 @@ export default function InstructorStudioPage() {
     await loadAll();
   };
 
+  const handleToggleCourseFree = async (course) => {
+    const isCurrentlyFree = Number(course.price) === 0;
+    let nextPrice = 0;
+    if (isCurrentlyFree) {
+      const entered = window.prompt(`Enter paid price (₹) for "${course.title}":`, '999');
+      if (entered === null) return;
+      nextPrice = Number(entered);
+      if (Number.isNaN(nextPrice) || nextPrice <= 0) {
+        notify('Please enter a valid price greater than 0.');
+        return;
+      }
+    } else {
+      if (!window.confirm(`Make "${course.title}" FREE (₹0) for all students?`)) return;
+      nextPrice = 0;
+    }
+    await api.put(`/courses/${course.id}`, {
+      title: course.title,
+      subtitle: course.subtitle || `${course.category} Course`,
+      description: course.description,
+      category: course.category,
+      contentType: course.contentType,
+      price: nextPrice,
+      whatYouWillLearn: course.whatYouWillLearn || null,
+    });
+    notify(
+      nextPrice === 0
+        ? `"${course.title}" is now FREE (₹0)!`
+        : `"${course.title}" is now Paid (₹${nextPrice.toLocaleString('en-IN')})!`
+    );
+    await loadAll();
+  };
+
   const handleAddSectionToCourse = async (e) => {
     e.preventDefault();
     if (!managingCourseDetail || !newModuleTitle.trim()) return;
@@ -1235,6 +1267,22 @@ export default function InstructorStudioPage() {
                             <HelpCircle size={13} /> Exam Questions
                           </button>
                         )}
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${Number(c.price) === 0 ? 'btn-outline' : 'btn-emerald'}`}
+                          onClick={() => handleToggleCourseFree(c)}
+                          title={Number(c.price) === 0 ? 'Convert this Free course to Paid' : 'Enable Free access (₹0) for this Paid course'}
+                        >
+                          {Number(c.price) === 0 ? (
+                            <>
+                              <IndianRupee size={13} /> Make Paid
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles size={13} /> Make Free
+                            </>
+                          )}
+                        </button>
                         <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingCourse({ ...c })}>
                           <Pencil size={13} /> Edit
                         </button>
