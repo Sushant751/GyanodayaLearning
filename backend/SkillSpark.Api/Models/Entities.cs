@@ -196,6 +196,7 @@ public class Certificate
     public string CourseTitle { get; set; } = string.Empty;
     public string InstructorName { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
+    public string ContentType { get; set; } = "OnlyCourse";
     public string CertificateCode { get; set; } = string.Empty;
     public int ScorePercent { get; set; }
     public DateTime IssuedAt { get; set; }

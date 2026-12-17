@@ -920,6 +920,7 @@ BEGIN
 
         SELECT cert.Id, cert.UserId, u.FullName AS StudentName, cert.CourseId,
                c.Title AS CourseTitle, inst.FullName AS InstructorName, c.Category,
+               ISNULL(c.ContentType, 'OnlyCourse') AS ContentType,
                cert.CertificateCode, cert.ScorePercent, cert.IssuedAt
         FROM dbo.Certificates cert
         INNER JOIN dbo.Users u ON cert.UserId = u.Id
@@ -942,6 +943,7 @@ BEGIN
     BEGIN TRY
         SELECT cert.Id, cert.UserId, u.FullName AS StudentName, cert.CourseId,
                c.Title AS CourseTitle, inst.FullName AS InstructorName, c.Category,
+               ISNULL(c.ContentType, 'OnlyCourse') AS ContentType,
                cert.CertificateCode, cert.ScorePercent, cert.IssuedAt
         FROM dbo.Certificates cert
         INNER JOIN dbo.Users u ON cert.UserId = u.Id
@@ -964,6 +966,7 @@ BEGIN
     BEGIN TRY
         SELECT cert.Id, cert.UserId, u.FullName AS StudentName, cert.CourseId,
                c.Title AS CourseTitle, inst.FullName AS InstructorName, c.Category,
+               ISNULL(c.ContentType, 'OnlyCourse') AS ContentType,
                cert.CertificateCode, cert.ScorePercent, cert.IssuedAt
         FROM dbo.Certificates cert
         INNER JOIN dbo.Users u ON cert.UserId = u.Id

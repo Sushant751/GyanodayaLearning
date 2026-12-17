@@ -112,8 +112,13 @@ export default function VerifyCertificatePage() {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#34d399', fontWeight: 800, fontSize: '1.05rem' }}>
-                <Award size={24} /> Verified Authentic Certificate
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#34d399', fontWeight: 800, fontSize: '1.05rem' }}>
+                  <Award size={24} /> Verified Authentic Certificate
+                </span>
+                <span className={`badge ${result.contentType === 'CourseWithCertification' ? 'badge-bestseller' : 'badge-purple'}`}>
+                  {result.contentType === 'CourseWithCertification' ? 'CERTIFICATION' : 'COMPLETION'}
+                </span>
               </div>
               <button type="button" className="btn btn-outline btn-sm" onClick={handleCopyVerifyLink}>
                 {copied ? <><Check size={14} color="#34d399" /> Link Copied</> : <><Copy size={14} /> Copy Verify Link</>}

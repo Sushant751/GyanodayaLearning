@@ -150,19 +150,21 @@ export default function CertificatesPage() {
                   className={`tab-btn ${selected?.id === c.id ? 'active' : ''}`}
                   onClick={() => setSelected(c)}
                 >
-                  {c.courseTitle} ({c.scorePercent}%)
+                  {c.courseTitle} • {c.contentType === 'CourseWithCertification' ? 'Certification' : 'Completion'}
                 </button>
               ))}
             </div>
           )}
 
-          {selected && (
+          {selected && (() => {
+            const isCertification = selected.contentType === 'CourseWithCertification';
+            return (
             <div
               className="certificate-frame"
               style={{
                 background: 'linear-gradient(160deg, #ffffff 0%, #f8fafc 55%, #fffbeb 100%)',
-                border: '10px double #1e3a8a',
-                outline: '3px solid #d97706',
+                border: isCertification ? '10px double #92400e' : '10px double #1e3a8a',
+                outline: isCertification ? '3px solid #d97706' : '3px solid #0284c7',
                 outlineOffset: '-18px',
                 borderRadius: 16,
                 padding: '38px 44px 32px',
@@ -233,8 +235,32 @@ export default function CertificatesPage() {
               >
                 GYANODAYA LEARNING
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#64748b', marginBottom: 16 }}>
+              <div style={{ fontSize: '0.78rem', color: '#64748b', marginBottom: 12 }}>
                 Official Learning, Examination &amp; Certification Portal
+              </div>
+
+              {/* Official Certification vs Completion Tag */}
+              <div style={{ marginBottom: 12 }}>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '5px 18px',
+                    borderRadius: 999,
+                    fontSize: '0.78rem',
+                    fontWeight: 900,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    background: isCertification
+                      ? 'linear-gradient(135deg, #fef08a, #f59e0b)'
+                      : 'linear-gradient(135deg, #e0f2fe, #38bdf8)',
+                    color: isCertification ? '#78350f' : '#0c4a6e',
+                    border: isCertification ? '1.5px solid #d97706' : '1.5px solid #0284c7',
+                  }}
+                >
+                  <Award size={14} /> {isCertification ? 'CERTIFICATION' : 'COMPLETION'}
+                </span>
               </div>
 
               <h1
@@ -246,7 +272,7 @@ export default function CertificatesPage() {
                   letterSpacing: '0.02em',
                 }}
               >
-                Certificate of Achievement
+                {isCertification ? 'Certificate of Certification' : 'Certificate of Completion'}
               </h1>
 
               <p style={{ color: '#475569', fontSize: '0.98rem', marginBottom: 12 }}>
@@ -270,7 +296,9 @@ export default function CertificatesPage() {
               </div>
 
               <p style={{ color: '#475569', fontSize: '0.98rem', marginBottom: 8 }}>
-                has successfully completed the program and qualified in the assessment for
+                {isCertification
+                  ? 'has successfully completed the program and qualified in the official certification examination for'
+                  : 'has successfully completed all course modules and video lectures for'}
               </p>
 
               {/* Course Title & Category */}
@@ -325,25 +353,29 @@ export default function CertificatesPage() {
                 </div>
                 <div>
                   <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
-                    Marks / Score
+                    {isCertification ? 'Exam Marks / Score' : 'Course Progress'}
                   </div>
                   <strong style={{ fontSize: '1rem', color: '#047857' }}>
-                    {selected.scorePercent} / 100 ({selected.scorePercent}%)
+                    {isCertification
+                      ? `${selected.scorePercent} / 100 (${selected.scorePercent}%)`
+                      : '100% Completed'}
                   </strong>
                 </div>
                 <div>
                   <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
-                    Grade
+                    {isCertification ? 'Grade' : 'Certificate Type'}
                   </div>
                   <strong style={{ fontSize: '0.9rem', color: '#1e3a8a' }}>
-                    {computeGrade(selected.scorePercent)}
+                    {isCertification ? computeGrade(selected.scorePercent) : 'Completion'}
                   </strong>
                 </div>
                 <div>
                   <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
-                    Result Status
+                    Status
                   </div>
-                  <strong style={{ fontSize: '0.92rem', color: '#047857' }}>QUALIFIED / PASSED</strong>
+                  <strong style={{ fontSize: '0.92rem', color: '#047857' }}>
+                    {isCertification ? 'CERTIFIED / PASSED' : 'COMPLETED'}
+                  </strong>
                 </div>
               </div>
 
@@ -450,7 +482,8 @@ export default function CertificatesPage() {
                 </Link>
               </div>
             </div>
-          )}
+            );
+          })()}
         </div>
       )}
     </div>
