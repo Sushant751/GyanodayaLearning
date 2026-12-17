@@ -1,6 +1,8 @@
 # .NET Core build outputs
 backend/**/bin/
 backend/**/obj/
+publish-monsterasp/
+monsterasp-publish.zip
 *.user
 *.suo
 *.cache

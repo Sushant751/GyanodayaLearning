@@ -8,18 +8,23 @@ public class DatabaseInitializer
     private readonly IDbConnectionFactory _db;
     private readonly ILogger<DatabaseInitializer> _logger;
     private readonly IWebHostEnvironment _env;
+    private readonly IConfiguration _config;
 
-    public DatabaseInitializer(IDbConnectionFactory db, ILogger<DatabaseInitializer> logger, IWebHostEnvironment env)
+    public DatabaseInitializer(IDbConnectionFactory db, ILogger<DatabaseInitializer> logger, IWebHostEnvironment env, IConfiguration config)
     {
         _db = db;
         _logger = logger;
         _env = env;
+        _config = config;
     }
 
     public async Task InitializeAsync()
     {
-        using (var masterConn = _db.CreateMasterConnection())
+        // Only auto-create database on LocalDB; hosted SQL Server (MonsterASP.NET / Azure SQL) provides a pre-created DB.
+        var defaultConn = _config.GetConnectionString("DefaultConnection") ?? string.Empty;
+        if (defaultConn.Contains("(localdb)", StringComparison.OrdinalIgnoreCase))
         {
+            using var masterConn = _db.CreateMasterConnection();
             await masterConn.ExecuteAsync(@"
                 IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = N'SkillSparkDb')
                 BEGIN
@@ -474,7 +479,9 @@ public class DatabaseInitializer
         ");
 
         // Deploy all SQL Server Stored Procedures (TRY/CATCH + Transactions) from database/stored_procedures.sql
-        var spPath = Path.GetFullPath(Path.Combine(_env.ContentRootPath, "..", "..", "database", "stored_procedures.sql"));
+        var publishedSpPath = Path.Combine(_env.ContentRootPath, "database", "stored_procedures.sql");
+        var devSpPath = Path.GetFullPath(Path.Combine(_env.ContentRootPath, "..", "..", "database", "stored_procedures.sql"));
+        var spPath = File.Exists(publishedSpPath) ? publishedSpPath : devSpPath;
         if (File.Exists(spPath))
         {
             var spScript = await File.ReadAllTextAsync(spPath);
