@@ -692,7 +692,8 @@ BEGIN
         SELECT TOP 1 Id, CourseId, Title, PassingScorePercent,
                ISNULL(DurationMinutes, 30) AS DurationMinutes,
                ISNULL(MarksPerQuestion, 2.00) AS MarksPerQuestion,
-               ISNULL(NegativeMarks, 0.50) AS NegativeMarks
+               ISNULL(NegativeMarks, 0.50) AS NegativeMarks,
+               Instructions
         FROM dbo.Quizzes
         WHERE CourseId = @CourseId;
     END TRY
@@ -711,7 +712,8 @@ BEGIN
         SELECT Id, CourseId, Title, PassingScorePercent,
                ISNULL(DurationMinutes, 30) AS DurationMinutes,
                ISNULL(MarksPerQuestion, 2.00) AS MarksPerQuestion,
-               ISNULL(NegativeMarks, 0.50) AS NegativeMarks
+               ISNULL(NegativeMarks, 0.50) AS NegativeMarks,
+               Instructions
         FROM dbo.Quizzes
         WHERE Id = @QuizId;
     END TRY
@@ -744,7 +746,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_Quiz_UpsertSettings
     @DurationMinutes INT,
     @MarksPerQuestion DECIMAL(5,2),
     @NegativeMarks DECIMAL(5,2),
-    @PassingScorePercent INT
+    @PassingScorePercent INT,
+    @Instructions NVARCHAR(MAX) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -760,11 +763,12 @@ BEGIN
                     DurationMinutes = @DurationMinutes,
                     MarksPerQuestion = @MarksPerQuestion,
                     NegativeMarks = @NegativeMarks,
-                    PassingScorePercent = @PassingScorePercent
+                    PassingScorePercent = @PassingScorePercent,
+                    Instructions = COALESCE(@Instructions, Instructions)
                 WHERE Id = @ExistingId;
             ELSE
-                INSERT INTO dbo.Quizzes (CourseId, Title, PassingScorePercent, DurationMinutes, MarksPerQuestion, NegativeMarks)
-                VALUES (@CourseId, @Title, @PassingScorePercent, @DurationMinutes, @MarksPerQuestion, @NegativeMarks);
+                INSERT INTO dbo.Quizzes (CourseId, Title, PassingScorePercent, DurationMinutes, MarksPerQuestion, NegativeMarks, Instructions)
+                VALUES (@CourseId, @Title, @PassingScorePercent, @DurationMinutes, @MarksPerQuestion, @NegativeMarks, @Instructions);
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
@@ -984,7 +988,7 @@ BEGIN
         SELECT
             m.Id, m.Title, m.ExamCategory, m.Description, m.Difficulty,
             m.DurationMinutes, m.MarksPerQuestion, m.NegativeMarks,
-            m.Price, m.IsFree, m.CreatedAt,
+            m.Price, m.IsFree, m.Instructions, m.CreatedAt,
             (SELECT COUNT(*) FROM dbo.MockTestQuestions q WHERE q.MockTestId = m.Id) AS QuestionCount,
             (SELECT COUNT(*) FROM dbo.MockTestAttempts a WHERE a.MockTestId = m.Id) + 340 AS AttemptCount
         FROM dbo.MockTests m
@@ -1006,7 +1010,7 @@ BEGIN
         SELECT
             m.Id, m.Title, m.ExamCategory, m.Description, m.Difficulty,
             m.DurationMinutes, m.MarksPerQuestion, m.NegativeMarks,
-            m.Price, m.IsFree, m.CreatedAt,
+            m.Price, m.IsFree, m.Instructions, m.CreatedAt,
             (SELECT COUNT(*) FROM dbo.MockTestQuestions q WHERE q.MockTestId = m.Id) AS QuestionCount,
             (SELECT COUNT(*) FROM dbo.MockTestAttempts a WHERE a.MockTestId = m.Id) AS AttemptCount
         FROM dbo.MockTests m
@@ -1044,7 +1048,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_MockTest_Create
     @MarksPerQuestion DECIMAL(5,2),
     @NegativeMarks DECIMAL(5,2),
     @Price DECIMAL(10,2),
-    @IsFree BIT
+    @IsFree BIT,
+    @Instructions NVARCHAR(MAX) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -1052,9 +1057,9 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
             INSERT INTO dbo.MockTests
-                (Title, ExamCategory, Description, Difficulty, DurationMinutes, MarksPerQuestion, NegativeMarks, Price, IsFree)
+                (Title, ExamCategory, Description, Difficulty, DurationMinutes, MarksPerQuestion, NegativeMarks, Price, IsFree, Instructions)
             VALUES
-                (@Title, @ExamCategory, @Description, @Difficulty, @DurationMinutes, @MarksPerQuestion, @NegativeMarks, @Price, @IsFree);
+                (@Title, @ExamCategory, @Description, @Difficulty, @DurationMinutes, @MarksPerQuestion, @NegativeMarks, @Price, @IsFree, @Instructions);
 
             DECLARE @NewId INT = CAST(SCOPE_IDENTITY() AS INT);
         COMMIT TRANSACTION;
@@ -1078,7 +1083,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_MockTest_Update
     @MarksPerQuestion DECIMAL(5,2),
     @NegativeMarks DECIMAL(5,2),
     @Price DECIMAL(10,2),
-    @IsFree BIT
+    @IsFree BIT,
+    @Instructions NVARCHAR(MAX) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -1094,7 +1100,8 @@ BEGIN
                 MarksPerQuestion = @MarksPerQuestion,
                 NegativeMarks = @NegativeMarks,
                 Price = @Price,
-                IsFree = @IsFree
+                IsFree = @IsFree,
+                Instructions = COALESCE(@Instructions, Instructions)
             WHERE Id = @Id;
             DECLARE @Affected INT = @@ROWCOUNT;
         COMMIT TRANSACTION;

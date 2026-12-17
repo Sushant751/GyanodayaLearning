@@ -61,6 +61,7 @@ public class MockTestsController : ControllerBase
                 t.NegativeMarks,
                 t.Price,
                 t.IsFree,
+                t.Instructions,
                 t.QuestionCount,
                 t.AttemptCount,
                 IsUnlocked = unlocked
@@ -104,6 +105,7 @@ public class MockTestsController : ControllerBase
             test.DurationMinutes,
             test.MarksPerQuestion,
             test.NegativeMarks,
+            test.Instructions,
             Questions = test.Questions.Select(q => new
             {
                 q.Id,

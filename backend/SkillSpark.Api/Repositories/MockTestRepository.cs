@@ -54,7 +54,8 @@ public class MockTestRepository
                 req.MarksPerQuestion,
                 req.NegativeMarks,
                 req.Price,
-                req.IsFree
+                req.IsFree,
+                Instructions = string.IsNullOrWhiteSpace(req.Instructions) ? null : req.Instructions.Trim()
             },
             commandType: CommandType.StoredProcedure);
     }
@@ -75,7 +76,8 @@ public class MockTestRepository
                 req.MarksPerQuestion,
                 req.NegativeMarks,
                 req.Price,
-                req.IsFree
+                req.IsFree,
+                Instructions = string.IsNullOrWhiteSpace(req.Instructions) ? null : req.Instructions.Trim()
             },
             commandType: CommandType.StoredProcedure);
         return affected > 0;

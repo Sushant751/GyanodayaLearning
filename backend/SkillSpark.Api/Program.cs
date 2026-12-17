@@ -76,7 +76,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
-// CORS for React Vite frontend
+// CORS for React Vite frontend (Localhost + Vercel deployments + configured custom domains)
+var extraOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? string.Empty)
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FrontendPolicy", policy =>
@@ -84,8 +87,12 @@ builder.Services.AddCors(options =>
         policy.SetIsOriginAllowed(origin =>
               {
                   if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
-                  return uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
-                      || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase);
+                  if (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+                      || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+                      || uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase)
+                      || uri.Host.EndsWith(".pages.dev", StringComparison.OrdinalIgnoreCase))
+                      return true;
+                  return extraOrigins.Any(o => o.Equals(origin, StringComparison.OrdinalIgnoreCase));
               })
               .AllowAnyHeader()
               .AllowAnyMethod()

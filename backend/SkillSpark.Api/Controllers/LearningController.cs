@@ -111,6 +111,7 @@ public class LearningController : ControllerBase
             quiz.DurationMinutes,
             quiz.MarksPerQuestion,
             quiz.NegativeMarks,
+            quiz.Instructions,
             Questions = quiz.Questions.Select(q => new
             {
                 q.Id,

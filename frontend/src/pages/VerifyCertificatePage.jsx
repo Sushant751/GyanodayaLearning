@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ShieldCheck, Search, XCircle, Award } from 'lucide-react';
+import { ShieldCheck, Search, XCircle, Award, Copy, Check } from 'lucide-react';
 import api from '../services/api';
 
 export default function VerifyCertificatePage() {
@@ -9,6 +9,7 @@ export default function VerifyCertificatePage() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const verify = async (targetCode) => {
     if (!targetCode?.trim()) return;
@@ -29,14 +30,36 @@ export default function VerifyCertificatePage() {
     if (routeCode) verify(routeCode);
   }, [routeCode]);
 
+  const handleCopyVerifyLink = () => {
+    if (!result?.certificateCode) return;
+    const url = `${window.location.origin}/verify/${result.certificateCode}`;
+    navigator.clipboard?.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2200);
+  };
+
   return (
-    <div className="container" style={{ padding: '48px 24px', maxWidth: 680 }}>
-      <div className="card" style={{ padding: 32 }}>
-        <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <ShieldCheck size={44} color="#10b981" style={{ marginBottom: 10 }} />
-          <h1>Verify a Gyanodaya Learning Certificate</h1>
-          <p style={{ color: '#6a6f73', marginTop: 6 }}>
-            Enter a credential code (e.g. <code>SKSP-2026-XXXXXXXX</code>) to verify authenticity directly against SQL Server.
+    <div
+      className="container"
+      style={{
+        padding: '48px 24px',
+        maxWidth: 700,
+        minHeight: 'calc(100vh - 190px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <div className="card animate-in" style={{ padding: 34, width: '100%' }}>
+        <div style={{ textAlign: 'center', marginBottom: 26 }}>
+          <div className="highlight-icon" style={{ width: 54, height: 54, margin: '0 auto 14px', borderRadius: 16 }}>
+            <ShieldCheck size={28} color="#34d399" />
+          </div>
+          <h1 style={{ fontSize: '1.7rem', color: '#f8fafc', marginBottom: 8 }}>
+            Verify a Gyanodaya Learning Certificate
+          </h1>
+          <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>
+            Enter a credential code (e.g. <code style={{ color: '#7dd3fc' }}>GLRN-2026-XXXXXXXX</code>) to verify authenticity in real time.
           </p>
         </div>
 
@@ -45,11 +68,11 @@ export default function VerifyCertificatePage() {
             e.preventDefault();
             verify(code);
           }}
-          style={{ display: 'flex', gap: 10, marginBottom: 24 }}
+          style={{ display: 'flex', gap: 10, marginBottom: 24, flexWrap: 'wrap' }}
         >
           <input
             className="text-input"
-            style={{ flex: 1 }}
+            style={{ flex: 1, minWidth: 220 }}
             placeholder="Enter certificate code..."
             value={code}
             onChange={(e) => setCode(e.target.value)}
@@ -61,23 +84,63 @@ export default function VerifyCertificatePage() {
         </form>
 
         {error && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#b91c1c', background: '#fef2f2', padding: 14, borderRadius: 10 }}>
-            <XCircle size={20} /> {error}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              color: '#fecaca',
+              background: 'rgba(239, 68, 68, 0.16)',
+              border: '1px solid rgba(248, 113, 113, 0.45)',
+              padding: 14,
+              borderRadius: 12,
+              fontSize: '0.9rem',
+            }}
+          >
+            <XCircle size={20} color="#f87171" style={{ flexShrink: 0 }} /> {error}
           </div>
         )}
 
         {result && (
-          <div style={{ background: '#ecfdf5', border: '1.5px solid #6ee7b7', borderRadius: 12, padding: 22 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#065f46', fontWeight: 800, marginBottom: 12 }}>
-              <Award size={24} /> Verified Authentic Certificate
+          <div
+            style={{
+              background: 'rgba(16, 185, 129, 0.14)',
+              border: '1.5px solid rgba(52, 211, 153, 0.5)',
+              borderRadius: 16,
+              padding: 24,
+              color: '#f8fafc',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#34d399', fontWeight: 800, fontSize: '1.05rem' }}>
+                <Award size={24} /> Verified Authentic Certificate
+              </div>
+              <button type="button" className="btn btn-outline btn-sm" onClick={handleCopyVerifyLink}>
+                {copied ? <><Check size={14} color="#34d399" /> Link Copied</> : <><Copy size={14} /> Copy Verify Link</>}
+              </button>
             </div>
-            <div style={{ display: 'grid', gap: 8, fontSize: '0.95rem' }}>
-              <div><strong>Recipient:</strong> {result.studentName}</div>
-              <div><strong>Course:</strong> {result.courseTitle}</div>
-              <div><strong>Instructor:</strong> {result.instructorName}</div>
-              <div><strong>Exam Score:</strong> {result.scorePercent}%</div>
-              <div><strong>Issued Date:</strong> {new Date(result.issuedAt).toLocaleDateString()}</div>
-              <div><strong>Code:</strong> <code>{result.certificateCode}</code></div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, fontSize: '0.92rem' }}>
+              <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '10px 14px', borderRadius: 10 }}>
+                <div style={{ fontSize: '0.73rem', color: '#94a3b8' }}>Recipient</div>
+                <strong style={{ color: '#f8fafc' }}>{result.studentName}</strong>
+              </div>
+              <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '10px 14px', borderRadius: 10 }}>
+                <div style={{ fontSize: '0.73rem', color: '#94a3b8' }}>Course</div>
+                <strong style={{ color: '#f8fafc' }}>{result.courseTitle}</strong>
+              </div>
+              <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '10px 14px', borderRadius: 10 }}>
+                <div style={{ fontSize: '0.73rem', color: '#94a3b8' }}>Exam / Completion Score</div>
+                <strong style={{ color: '#34d399' }}>{result.scorePercent}%</strong>
+              </div>
+              <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '10px 14px', borderRadius: 10 }}>
+                <div style={{ fontSize: '0.73rem', color: '#94a3b8' }}>Issued On</div>
+                <strong style={{ color: '#f8fafc' }}>{new Date(result.issuedAt).toLocaleDateString()}</strong>
+              </div>
+              <div style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '10px 14px', borderRadius: 10, gridColumn: '1 / -1' }}>
+                <div style={{ fontSize: '0.73rem', color: '#94a3b8' }}>Credential ID</div>
+                <code style={{ color: '#7dd3fc', fontWeight: 700, fontSize: '0.95rem' }}>{result.certificateCode}</code>
+              </div>
             </div>
           </div>
         )}

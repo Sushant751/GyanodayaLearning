@@ -1466,6 +1466,7 @@ button {
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
+  flex: 1;
 }
 
 @media (max-width: 1180px) {
@@ -1526,16 +1527,22 @@ button {
 }
 
 @media print {
-  .navbar, .no-print, .footer, .liquid-bg {
+  .navbar, .no-print, .footer, .liquid-bg, .app-sidebar {
     display: none !important;
   }
+  .app-shell {
+    display: block !important;
+  }
   body {
-    background: #fff;
-    color: #000;
+    background: #fff !important;
+    color: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   .certificate-frame {
-    box-shadow: none;
-    margin: 0;
-    width: 100%;
+    box-shadow: none !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
   }
 }

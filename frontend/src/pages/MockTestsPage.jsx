@@ -95,11 +95,23 @@ export default function MockTestsPage() {
 
         {loading ? (
           <p style={{ textAlign: 'center', padding: 40, color: '#94a3b8' }}>Loading mock tests...</p>
+        ) : visibleTests.length === 0 ? (
+          <div className="card" style={{ textAlign: 'center', padding: 48 }}>
+            <FileCheck2 size={40} color="#7dd3fc" style={{ marginBottom: 12 }} />
+            <h3 style={{ color: '#f8fafc', marginBottom: 6 }}>No mock tests match your filter</h3>
+            <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>Try clearing your search or selecting All Exams.</p>
+          </div>
         ) : (
           <div className="course-grid">
-            {visibleTests.map((test) => (
+            {visibleTests.map((test) => {
+              const myAttemptsForTest = attempts.filter((a) => a.mockTestId === test.id);
+              const bestAttempt =
+                myAttemptsForTest.length > 0
+                  ? myAttemptsForTest.reduce((best, cur) => (cur.scoreObtained > best.scoreObtained ? cur : best), myAttemptsForTest[0])
+                  : null;
+              return (
               <div key={test.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                   <span className="badge badge-purple">{test.examCategory}</span>
                   {test.isFree ? (
                     <span className="badge badge-free">1st Free Mock</span>
@@ -114,7 +126,26 @@ export default function MockTestsPage() {
                   )}
                 </div>
 
-                <h3 style={{ fontSize: '1.02rem', lineHeight: 1.35 }}>{test.title}</h3>
+                <h3 style={{ fontSize: '1.02rem', lineHeight: 1.35, color: '#f8fafc' }}>{test.title}</h3>
+
+                {bestAttempt && (
+                  <div
+                    style={{
+                      fontSize: '0.76rem',
+                      color: '#6ee7b7',
+                      background: 'rgba(16, 185, 129, 0.12)',
+                      border: '1px solid rgba(52, 211, 153, 0.3)',
+                      borderRadius: 8,
+                      padding: '5px 10px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontWeight: 700,
+                    }}
+                  >
+                    <Trophy size={13} color="#fbbf24" /> Best Score: {bestAttempt.scoreObtained}/{bestAttempt.maxScore} ({bestAttempt.accuracyPercent}%)
+                  </div>
+                )}
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -139,7 +170,7 @@ export default function MockTestsPage() {
                         else navigate(`/mock-tests/${test.id}/attempt`);
                       }}
                     >
-                      <Play size={14} /> Start CBT Test
+                      <Play size={14} /> {bestAttempt ? 'Re-Attempt CBT Test' : 'Start CBT Test'}
                     </button>
                   ) : (
                     <button
@@ -155,7 +186,8 @@ export default function MockTestsPage() {
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

@@ -25,6 +25,7 @@ export default function QuizPage() {
   const [quiz, setQuiz] = useState(null);
   const [lockMessage, setLockMessage] = useState('');
   const [started, setStarted] = useState(false);
+  const [agreedInstructions, setAgreedInstructions] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -153,20 +154,33 @@ export default function QuizPage() {
 
   // Full-Screen Pre-Exam Instructions Gate
   if (!started && !result) {
+    const customLines = (quiz.instructions || '')
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const instructionItems =
+      customLines.length > 0
+        ? customLines
+        : [
+            `Total Questions: ${quiz.questions.length} | Duration: ${quiz.durationMinutes || Math.round(secondsLeft / 60)} minutes.`,
+            `Marking Scheme: +${quiz.marksPerQuestion ?? 2} marks for each correct answer and -${quiz.negativeMarks ?? 0.5} marks for each wrong answer.`,
+            `Minimum Passing Score: ${quiz.passingScorePercent}% to earn your official verifiable certificate.`,
+            'The countdown timer runs continuously and automatically submits the exam when time expires.',
+            'Do not refresh the page or exit full-screen mode while attempting the exam.',
+          ];
+
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}>
-        <div className="card" style={{ padding: 36, maxWidth: 620, width: '100%' }}>
+        <div className="card" style={{ padding: 34, maxWidth: 720, width: '100%' }}>
           <span className="badge badge-bestseller" style={{ marginBottom: 12 }}>
             <ShieldCheck size={13} /> Proctored Full-Screen Certification Exam
           </span>
-          <h1 style={{ fontSize: '1.7rem', marginBottom: 10 }}>{quiz.title}</h1>
-          <p style={{ color: '#cbd5e1', fontSize: '0.92rem', marginBottom: 20 }}>
-            This certification exam runs in full-screen CBT mode with a countdown timer and question
-            palette. Score <strong>{quiz.passingScorePercent}% or higher</strong> to earn your
-            official verifiable certificate.
+          <h1 style={{ fontSize: '1.7rem', marginBottom: 8 }}>{quiz.title}</h1>
+          <p style={{ color: '#cbd5e1', fontSize: '0.9rem', marginBottom: 18 }}>
+            Please read all exam instructions carefully before starting.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10, marginBottom: 24 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10, marginBottom: 20 }}>
             <div style={{ background: 'rgba(255,255,255,0.08)', padding: 12, borderRadius: 12, textAlign: 'center' }}>
               <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>Questions</div>
               <strong style={{ fontSize: '1.15rem' }}>{quiz.questions.length}</strong>
@@ -189,8 +203,53 @@ export default function QuizPage() {
             </div>
           </div>
 
+          {/* Exam Instructions List */}
+          <div
+            style={{
+              background: 'rgba(15, 23, 42, 0.6)',
+              border: '1px solid rgba(226, 232, 240, 0.18)',
+              borderRadius: 14,
+              padding: '16px 20px',
+              marginBottom: 18,
+            }}
+          >
+            <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#7dd3fc', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Exam Instructions
+            </div>
+            <ol style={{ paddingLeft: 18, margin: 0, display: 'grid', gap: 7, fontSize: '0.88rem', color: '#e2e8f0', lineHeight: 1.5 }}>
+              {instructionItems.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ol>
+          </div>
+
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              marginBottom: 20,
+              fontSize: '0.88rem',
+              fontWeight: 600,
+              color: '#f8fafc',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={agreedInstructions}
+              onChange={(e) => setAgreedInstructions(e.target.checked)}
+            />
+            I have read and understood all the exam instructions.
+          </label>
+
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <button className="btn btn-emerald btn-lg" style={{ flex: 1 }} onClick={handleStartFullScreenExam}>
+            <button
+              className="btn btn-emerald btn-lg"
+              style={{ flex: 1, opacity: agreedInstructions ? 1 : 0.5 }}
+              disabled={!agreedInstructions}
+              onClick={handleStartFullScreenExam}
+            >
               <Maximize2 size={17} /> Start Exam in Full Screen
             </button>
             <Link to={`/learn/${courseId}`} className="btn btn-outline btn-lg">

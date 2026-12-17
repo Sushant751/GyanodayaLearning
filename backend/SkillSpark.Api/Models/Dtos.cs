@@ -74,7 +74,8 @@ public record UpdateQuizSettingsRequest(
     int DurationMinutes,
     decimal MarksPerQuestion,
     decimal NegativeMarks,
-    int PassingScorePercent
+    int PassingScorePercent,
+    string? Instructions = null
 );
 
 public record SubmitQuizRequest(Dictionary<int, string> Answers);
@@ -104,7 +105,8 @@ public record CreateMockTestRequest(
     decimal MarksPerQuestion,
     decimal NegativeMarks,
     decimal Price,
-    bool IsFree
+    bool IsFree,
+    string? Instructions = null
 );
 
 public record CreateMockTestQuestionRequest(

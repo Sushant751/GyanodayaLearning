@@ -249,14 +249,18 @@ public class DatabaseInitializer
             );
         ");
 
-        // Ensure Quizzes has DurationMinutes, MarksPerQuestion, NegativeMarks columns
+        // Ensure Quizzes has DurationMinutes, MarksPerQuestion, NegativeMarks, Instructions columns
         await conn.ExecuteAsync(@"
             IF COL_LENGTH('dbo.Quizzes', 'DurationMinutes') IS NULL
                 ALTER TABLE dbo.Quizzes ADD DurationMinutes INT NOT NULL DEFAULT 30;
             IF COL_LENGTH('dbo.Quizzes', 'MarksPerQuestion') IS NULL
                 ALTER TABLE dbo.Quizzes ADD MarksPerQuestion DECIMAL(5,2) NOT NULL DEFAULT 2.00;
             IF COL_LENGTH('dbo.Quizzes', 'NegativeMarks') IS NULL
-                ALTER TABLE dbo.Quizzes ADD NegativeMarks DECIMAL(5,2) NOT NULL DEFAULT 0.50;");
+                ALTER TABLE dbo.Quizzes ADD NegativeMarks DECIMAL(5,2) NOT NULL DEFAULT 0.50;
+            IF COL_LENGTH('dbo.Quizzes', 'Instructions') IS NULL
+                ALTER TABLE dbo.Quizzes ADD Instructions NVARCHAR(MAX) NULL;
+            IF COL_LENGTH('dbo.MockTests', 'Instructions') IS NULL
+                ALTER TABLE dbo.MockTests ADD Instructions NVARCHAR(MAX) NULL;");
 
         // Ensure PaymentSettings table exists (first-time creation also performs one-time cleanup of old demo seed data)
         var paymentTableExists = await conn.ExecuteScalarAsync<int>(

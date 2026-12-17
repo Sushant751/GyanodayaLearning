@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const API_ORIGIN = 'http://localhost:5150';
+export const API_ORIGIN = (import.meta.env.VITE_API_ORIGIN || 'http://localhost:5150').replace(/\/+$/, '');
 
 const api = axios.create({
   baseURL: `${API_ORIGIN}/api`,

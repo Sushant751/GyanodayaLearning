@@ -103,7 +103,8 @@ public class LearningRepository
                 DurationMinutes = Math.Max(5, req.DurationMinutes),
                 MarksPerQuestion = req.MarksPerQuestion <= 0 ? 1.00m : req.MarksPerQuestion,
                 NegativeMarks = Math.Max(0m, req.NegativeMarks),
-                PassingScorePercent = Math.Clamp(req.PassingScorePercent, 1, 100)
+                PassingScorePercent = Math.Clamp(req.PassingScorePercent, 1, 100),
+                Instructions = string.IsNullOrWhiteSpace(req.Instructions) ? null : req.Instructions.Trim()
             },
             commandType: CommandType.StoredProcedure);
 

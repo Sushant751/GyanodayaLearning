@@ -108,6 +108,7 @@ export default function InstructorStudioPage() {
     price: 999,
     description: '',
     whatYouWillLearn: '',
+    examInstructions: '',
   });
   const [modules, setModules] = useState([createEmptyModule(1)]);
   const [savingCourse, setSavingCourse] = useState(false);
@@ -122,6 +123,7 @@ export default function InstructorStudioPage() {
     marksPerQuestion: 2,
     negativeMarks: 0.5,
     passingScorePercent: 70,
+    instructions: '',
   });
   const [existingCertQuestions, setExistingCertQuestions] = useState([]);
   const [editingCertQuestion, setEditingCertQuestion] = useState(null);
@@ -147,6 +149,7 @@ export default function InstructorStudioPage() {
     negativeMarks: 0.5,
     price: 99,
     isFree: false,
+    instructions: '',
   });
 
   // Razorpay Payment Settings (Admin Editable)
@@ -553,8 +556,19 @@ export default function InstructorStudioPage() {
         }
       }
 
+      if (contentType === 'CourseWithCertification' && courseForm.examInstructions.trim()) {
+        await api.put(`/learning/quizzes/course/${createdCourse.id}/settings`, {
+          title: `${createdCourse.title} — Final Certification Exam`,
+          durationMinutes: 30,
+          marksPerQuestion: 2,
+          negativeMarks: 0.5,
+          passingScorePercent: 70,
+          instructions: courseForm.examInstructions.trim(),
+        });
+      }
+
       setRecentlyAddedIds((prev) => [createdCourse.id, ...prev.filter((id) => id !== createdCourse.id)]);
-      setCourseForm({ ...courseForm, title: '', subtitle: '', description: '', whatYouWillLearn: '' });
+      setCourseForm({ ...courseForm, title: '', subtitle: '', description: '', whatYouWillLearn: '', examInstructions: '' });
       setModules([createEmptyModule(1)]);
       await loadAll();
 
@@ -587,6 +601,7 @@ export default function InstructorStudioPage() {
       marksPerQuestion: data.marksPerQuestion ?? 2,
       negativeMarks: data.negativeMarks ?? 0.5,
       passingScorePercent: data.passingScorePercent ?? 70,
+      instructions: data.instructions || '',
     });
     setExistingCertQuestions(data.questions || []);
     setQuestionStageOpen(true);
@@ -601,6 +616,7 @@ export default function InstructorStudioPage() {
       marksPerQuestion: Number(certExamSettings.marksPerQuestion),
       negativeMarks: Number(certExamSettings.negativeMarks),
       passingScorePercent: Number(certExamSettings.passingScorePercent),
+      instructions: certExamSettings.instructions || '',
     });
     notify(data.message || 'Exam settings saved!');
   };
@@ -665,9 +681,10 @@ export default function InstructorStudioPage() {
       marksPerQuestion: Number(mockForm.marksPerQuestion),
       negativeMarks: Number(mockForm.negativeMarks),
       price: mockForm.isFree ? 0 : Number(mockForm.price),
+      instructions: mockForm.instructions || '',
     });
     notify(`Created Mock Test "${data.title}"!`);
-    setMockForm({ ...mockForm, title: '' });
+    setMockForm({ ...mockForm, title: '', instructions: '' });
     await loadAll();
     setMockSubTab('view');
     await openMockManager(data.id);
@@ -686,6 +703,7 @@ export default function InstructorStudioPage() {
       negativeMarks: Number(editingMock.negativeMarks),
       price: editingMock.isFree ? 0 : Number(editingMock.price),
       isFree: Boolean(editingMock.isFree),
+      instructions: editingMock.instructions || '',
     });
     notify(`Updated "${editingMock.title}"!`);
     setEditingMock(null);
@@ -1308,6 +1326,19 @@ export default function InstructorStudioPage() {
         </div>
       </div>
 
+      {contentType === 'CourseWithCertification' && (
+        <div className="form-group" style={{ marginTop: 14, marginBottom: 0 }}>
+          <label>Exam Instructions (Shown to Students Before Starting Certification Exam — one per line)</label>
+          <textarea
+            className="textarea-input"
+            rows={4}
+            placeholder={'Read each question carefully before selecting your option.\nThe countdown timer auto-submits the exam when time expires.\nDo not refresh or exit full-screen mode during the exam.\nScore the minimum passing percentage to unlock your certificate.'}
+            value={courseForm.examInstructions}
+            onChange={(e) => setCourseForm({ ...courseForm, examInstructions: e.target.value })}
+          />
+        </div>
+      )}
+
       <div style={{ display: 'grid', gap: 12, margin: '16px 0' }}>
         {modules.map((mod, mIdx) => (
           <div key={mIdx} style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.16)', borderRadius: 12, padding: 14 }}>
@@ -1623,6 +1654,16 @@ export default function InstructorStudioPage() {
                         />
                       </div>
                     </div>
+                    <div className="form-group" style={{ marginTop: 12, marginBottom: 12 }}>
+                      <label>Exam Instructions (Shown Before Start — one per line)</label>
+                      <textarea
+                        className="textarea-input"
+                        rows={3}
+                        placeholder="Enter custom instructions shown to students before starting this certification exam..."
+                        value={certExamSettings.instructions || ''}
+                        onChange={(e) => setCertExamSettings({ ...certExamSettings, instructions: e.target.value })}
+                      />
+                    </div>
                     <button type="submit" className="btn btn-primary btn-sm">
                       <Save size={14} /> Save Exam Settings
                     </button>
@@ -1833,6 +1874,16 @@ export default function InstructorStudioPage() {
                 <div className="form-group"><label>+ Marks</label><input className="text-input" type="number" step="0.5" value={mockForm.marksPerQuestion} onChange={(e) => setMockForm({ ...mockForm, marksPerQuestion: e.target.value })} /></div>
                 <div className="form-group"><label>- Negative</label><input className="text-input" type="number" step="0.25" value={mockForm.negativeMarks} onChange={(e) => setMockForm({ ...mockForm, negativeMarks: e.target.value })} /></div>
               </div>
+              <div className="form-group">
+                <label>Exam Instructions (Shown Before Start — one per line, optional)</label>
+                <textarea
+                  className="textarea-input"
+                  rows={3}
+                  placeholder="Enter custom mock test instructions shown to students before starting..."
+                  value={mockForm.instructions}
+                  onChange={(e) => setMockForm({ ...mockForm, instructions: e.target.value })}
+                />
+              </div>
               <button type="submit" className="btn btn-emerald">Create Mock Test &amp; Add Questions</button>
             </form>
           )}
@@ -1853,6 +1904,16 @@ export default function InstructorStudioPage() {
                     <div className="form-group"><label>Mins</label><input className="text-input" type="number" min="5" value={editingMock.durationMinutes} onChange={(e) => setEditingMock({ ...editingMock, durationMinutes: e.target.value })} /></div>
                     <div className="form-group"><label>+ Marks</label><input className="text-input" type="number" step="0.5" value={editingMock.marksPerQuestion} onChange={(e) => setEditingMock({ ...editingMock, marksPerQuestion: e.target.value })} /></div>
                     <div className="form-group"><label>- Negative</label><input className="text-input" type="number" step="0.25" value={editingMock.negativeMarks} onChange={(e) => setEditingMock({ ...editingMock, negativeMarks: e.target.value })} /></div>
+                  </div>
+                  <div className="form-group">
+                    <label>Exam Instructions (one per line)</label>
+                    <textarea
+                      className="textarea-input"
+                      rows={3}
+                      placeholder="Custom instructions shown before starting this mock test..."
+                      value={editingMock.instructions || ''}
+                      onChange={(e) => setEditingMock({ ...editingMock, instructions: e.target.value })}
+                    />
                   </div>
                   <button type="submit" className="btn btn-emerald btn-sm"><Save size={14} /> Save Mock Test</button>
                 </form>

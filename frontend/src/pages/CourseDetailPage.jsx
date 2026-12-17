@@ -163,7 +163,7 @@ export default function CourseDetailPage() {
                   {isFree ? 'Free' : `₹${Number(course.price).toLocaleString('en-IN')}`}
                 </span>
                 {!isFree && Number(course.originalPrice) > Number(course.price) && (
-                  <span style={{ textDecoration: 'line-through', color: '#6a6f73' }}>
+                  <span style={{ textDecoration: 'line-through', color: '#94a3b8' }}>
                     ₹{Number(course.originalPrice).toLocaleString('en-IN')}
                   </span>
                 )}
@@ -171,8 +171,8 @@ export default function CourseDetailPage() {
 
               {isEnrolled ? (
                 <div style={{ display: 'grid', gap: 10 }}>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#059669' }}>
-                    {detail.hasSubscriptionAccess ? 'Unlocked via Exam Pro Pass' : 'Enrolled'} • {progressPercent}% complete
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#34d399' }}>
+                    Enrolled • {progressPercent}% complete
                   </div>
                   <div className="progress-track">
                     <div className="progress-fill" style={{ width: `${progressPercent}%` }} />
@@ -224,7 +224,7 @@ export default function CourseDetailPage() {
               <div style={{ marginTop: 18, fontSize: '0.86rem', color: '#e2e8f0', display: 'grid', gap: 8 }}>
                 <div style={{ fontWeight: 700 }}>This course includes:</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <PlayCircle size={16} color="#6d28d9" /> {course.lessonCount} on-demand HD video lessons
+                  <PlayCircle size={16} color="#7dd3fc" /> {course.lessonCount} on-demand HD video lessons
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Clock size={16} color="#38bdf8" /> Full lifetime streaming access
@@ -381,8 +381,8 @@ export default function CourseDetailPage() {
                   required
                 />
               </div>
-              <button className="btn btn-dark">Submit Review</button>
-              {reviewMsg && <p style={{ marginTop: 10, color: '#059669', fontSize: '0.88rem' }}>{reviewMsg}</p>}
+              <button className="btn btn-primary">Submit Review</button>
+              {reviewMsg && <p style={{ marginTop: 10, color: '#34d399', fontSize: '0.88rem', fontWeight: 600 }}>{reviewMsg}</p>}
             </form>
           )}
         </div>

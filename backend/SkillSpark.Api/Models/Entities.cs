@@ -86,6 +86,7 @@ public class Quiz
     public int DurationMinutes { get; set; } = 30;
     public decimal MarksPerQuestion { get; set; } = 2.00m;
     public decimal NegativeMarks { get; set; } = 0.50m;
+    public string? Instructions { get; set; }
     public List<QuizQuestion> Questions { get; set; } = new();
 }
 
@@ -114,6 +115,7 @@ public class MockTest
     public decimal NegativeMarks { get; set; } = 0.50m;
     public decimal Price { get; set; } = 0m;
     public bool IsFree { get; set; }
+    public string? Instructions { get; set; }
     public int QuestionCount { get; set; }
     public int AttemptCount { get; set; }
     public DateTime CreatedAt { get; set; }
